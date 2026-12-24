@@ -4,11 +4,12 @@
 //   node e2e.mjs rescue     same, but the buyer gives up; the next visit finishes it
 //   node e2e.mjs spare      phone-sized; the first device is lost for good
 import { createRequire } from 'module';
-import { server } from './server.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const mode = process.argv[2] ?? 'exchange', shots = process.env.SHOTS, phone = mode === 'spare';
-await new Promise(r => server.listen(0, r));
-const url = `http://localhost:${server.address().port}/`;
+// Set BACKSTUB_URL to test a server that is already running.
+const server = process.env.BACKSTUB_URL ? null : (await import('./server.mjs')).server;
+if (server) await new Promise(r => server.listen(0, r));
+const url = process.env.BACKSTUB_URL ?? `http://localhost:${server.address().port}/`;
 const b = await chromium.launch();
 const bad = [], t0 = Date.now(), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', mode, ...a);
 
@@ -98,4 +99,4 @@ try {
   if (bad.length) throw new Error('page errors: ' + bad);
   say('OK');
 } catch (e) { say('FAILED', e.message.split('\n')[0], '|', await me.p.locator('.err').allInnerTexts().catch(() => ''), await me.p.locator('h1').innerText().catch(() => '')); await me.shot('failed').catch(() => {}); process.exitCode = 1; }
-await b.close(); server.close(); server.closeAllConnections();
+await b.close(); server?.close(); server?.closeAllConnections();
