@@ -1,1 +1,125 @@
-# backstub
+<img src="logo.svg" alt="Backstub" width="220">
+
+# Backstub
+
+**Crypto refunds that reach the buyer.**
+
+Plenty of people pay with stablecoins straight from an exchange account. The payment
+comes from a wallet the exchange shares between thousands of customers, so a refund
+sent back to it can get lost. Stripe's docs warn about it: ["If your customer paid from
+an exchange or omnibus wallet, they might not be able to recover refunded
+funds."](https://docs.stripe.com/payments/deposit-mode-stablecoin-payments)
+
+With Backstub, the shop refunds a **stub** instead of an address. The buyer saves the
+stub at checkout with a fingerprint, face or device PIN. They need no wallet. When a
+refund arrives, they choose where it goes and approve it on their device.
+
+It runs on Stellar's test network. The money isn't real.
+
+## The rules
+
+A [Soroban contract](contract/src/lib.rs) enforces them. It has no admin and no upgrade
+function.
+
+1. **Only the buyer picks the destination.** Their passkey signs the exact address and amount.
+2. **Never more than was paid.** Partial refunds add up, and the total stops at the order amount.
+3. **Each refund is collected once.** Every signature works for one stub, one time.
+
+If nobody collects a refund for 90 days, the shop can take it back. Without that, the
+money would be stuck for good when a buyer loses every device.
+
+## How a refund reaches an exchange
+
+Exchanges tell customers apart by a memo on the payment, and a contract can't write one.
+So the money takes two hops:
+
+```mermaid
+sequenceDiagram
+    participant B as Buyer's browser
+    participant R as Relay (pays fees)
+    participant C as Backstub contract
+    participant O as One-time account
+    participant X as Exchange
+    B->>B: Passkey approves a one-time account
+    R->>O: Opens it (its key stays in the browser)
+    B->>B: Its key signs "all of it to the exchange, with this memo"
+    B->>R: Both signatures
+    R->>C: collect
+    C->>O: USDC
+    R->>O: Submits the signed payment
+    O->>X: USDC with memo, then the account closes
+```
+
+The second payment is signed before the stub pays out and never expires. The relay can
+finish the trip, but can't change where it goes. If the relay fails half way, the buyer's
+browser finishes it on the next visit. To an exchange it is an ordinary USDC payment with
+a memo.
+
+The contract can also pay a muxed `M…` address directly, in one step. That is Stellar's
+own recommendation for contract accounts, but the exchange has to support it.
+[`proof/`](proof) runs both routes on testnet and prints what the receiving side sees.
+
+## Try it
+
+You need Node 22. The contract is already deployed, at the address in
+[`app/contract.json`](app/contract.json). To run your own copy you also need Rust and
+[`stellar-cli`](https://developers.stellar.org/docs/tools/cli) 30.
+
+```sh
+cd contract && stellar contract build && cd ../app
+npm install
+npm run setup    # makes funded test accounts and deploys the contract
+npm start        # http://localhost:4180
+```
+
+`npm run setup` writes the test accounts' secret keys to `app/.accounts.json`, which git
+ignores. To host the demo, build `app/Dockerfile`, pass that file's contents as
+`BACKSTUB_ACCOUNTS`, and set `TRUST_PROXY=1` if it sits behind a proxy. Passkeys need
+HTTPS everywhere except localhost. Run a single instance, because the server queues its own
+transactions in memory.
+
+## Use it from a shop
+
+The shop makes two contract calls. [`app/server.mjs`](app/server.mjs) shows both.
+
+| When | Call |
+|---|---|
+| Checkout | `open(shop, order_hash, amount, buyer_key)` returns the stub ID |
+| Refund | `refund(stub_id, amount)`, as often as needed up to the order amount |
+
+## Tests
+
+```sh
+cd contract && cargo test       # 26 contract tests
+cd app && npm test              # talks to the server the way an attacker would
+cd app && npm run test:browser  # whole journeys in Chromium, on testnet
+```
+
+The browser tests need Playwright. They cover the normal path, a connection lost while
+the money is moving, a buyer who gives up half way, and a lost first device.
+
+## Limits
+
+- **Not audited, and testnet only.** It has not been tried with a real exchange, or with
+  passkeys on physical devices. The tests use Chromium's virtual ones.
+- **The page has to be honest.** A passkey prompt doesn't show the destination, so whoever
+  controls the page could show one address and ask for a signature on another. For real use
+  the page belongs on Backstub's domain, not on each shop's.
+- **The relay can stall.** It can't redirect a refund, but it can refuse to submit one.
+  `collect` accepts a submission from anyone, though this demo only offers its own relay.
+- **Passkeys can be added, not removed.** A stub holds up to three.
+- **The shop declares the order amount.** The contract can't see the original payment.
+- **It can't** force a shop to refund, settle a dispute, stop staff moving the shop's other
+  money, or recover money already sent to the wrong wallet.
+- In the demo, any visitor can play the shop. A real shop's refund call would sit behind
+  its own login.
+
+## Layout
+
+| Folder | What's in it |
+|---|---|
+| `contract/` | The Soroban contract and its tests |
+| `app/` | The demo: page, buyer's browser code, shop server |
+| `proof/` | The test of the two routes to an exchange |
+
+[MIT](LICENSE)
