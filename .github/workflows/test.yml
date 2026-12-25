@@ -25,6 +25,11 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        journeys: [exchange late, retry rescue, dust apart, spare race]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,5 +37,5 @@ jobs:
           node-version: 22
       - run: npm ci && npm install --no-save playwright && npx playwright install --with-deps chromium && npm run build
         working-directory: app
-      - run: BACKSTUB_SEED=$(openssl rand -hex 32) sh -c 'node e2e.mjs exchange && node e2e.mjs late'
+      - run: BACKSTUB_SEED=$(openssl rand -hex 32) sh -c 'for j in ${{ matrix.journeys }}; do node e2e.mjs $j || exit 1; done'
         working-directory: app

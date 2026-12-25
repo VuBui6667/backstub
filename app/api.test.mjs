@@ -12,19 +12,41 @@ const post = async (name, body, raw) => {
   return { status: r.status, ...(await r.json()) };
 };
 const key = () => crypto.createECDH('prime256v1').generateKeys('hex');
-const pay = async () => { const order = crypto.randomBytes(16).toString('hex'); return { order, payment: (await post('pay', { order })).hash }; };
+const pay = async () => {
+  const order = crypto.randomBytes(16).toString('hex');
+  return { order, payment: (await post('pay', { order })).hash };
+};
 before(async () => {
   // Set BACKSTUB_URL to test a server that is already running.
-  if (!process.env.BACKSTUB_URL) { ({ server } = await import('./server.mjs')); await new Promise(r => server.listen(0, r)); }
+  if (!process.env.BACKSTUB_URL) {
+    ({ server } = await import('./server.mjs'));
+    await new Promise(r => server.listen(0, r));
+  }
   url = (process.env.BACKSTUB_URL ?? `http://localhost:${server.address().port}/`) + 'api/';
   conf = await post('config');
-  id = (await post('open', { key: key(), ...await pay() })).id;
+  id = (await post('open', { key: key(), ...(await pay()) })).id;
 });
-after(() => { server?.close(); server?.closeAllConnections(); });
+after(() => {
+  server?.close();
+  server?.closeAllConnections();
+});
 
 test('config gives out public keys only', () => assert.ok(!JSON.stringify(conf).match(/"S[A-Z2-7]{55}"/)));
 test('nonsense is turned away', async () => {
-  for (const [n, b] of [['open', {}], ['open', { key: '04' }], ['open', { key: 'zz'.repeat(65) }], ['refund', { id, amount: '-5', had: '0' }], ['refund', { id, amount: '1e9', had: '0' }], ['refund', { id, amount: 5, had: '0' }], ['refund', { id, amount: '5' }], ['refund', { id: '../x', amount: '1', had: '0' }], ['collect', { id, to: 'GABC', amount: '1' }], ['attack', { id, kind: 'x' }], ['hop', { account: 'CAFFNAZC7PCFF3VK24LV5GQZGSR6E6GAIJONA2ZNTX6DTZDCI22DYBE2' }], ['forward', { xdr: 'AAAA' }]])
+  for (const [n, b] of [
+    ['open', {}],
+    ['open', { key: '04' }],
+    ['open', { key: 'zz'.repeat(65) }],
+    ['refund', { id, amount: '-5', had: '0' }],
+    ['refund', { id, amount: '1e9', had: '0' }],
+    ['refund', { id, amount: 5, had: '0' }],
+    ['refund', { id, amount: '5' }],
+    ['refund', { id: '../x', amount: '1', had: '0' }],
+    ['collect', { id, to: 'GABC', amount: '1' }],
+    ['attack', { id, kind: 'x' }],
+    ['hop', { account: 'CAFFNAZC7PCFF3VK24LV5GQZGSR6E6GAIJONA2ZNTX6DTZDCI22DYBE2' }],
+    ['forward', { xdr: 'AAAA' }],
+  ])
     assert.equal((await post(n, b)).status, 400, n + JSON.stringify(b));
   assert.equal((await post('open', 0, '{')).status, 400);
   assert.equal((await post('open', 0, 'null')).status, 400);
@@ -32,7 +54,8 @@ test('nonsense is turned away', async () => {
   for (const n of ['constructor', 'toString', 'nope']) assert.equal((await post(n)).status, 404);
   assert.equal((await fetch(url.replace('/api/', '/.accounts.json'))).status, 404);
 });
-test('a stub that doesn’t exist can’t be refunded', async () => assert.equal((await post('refund', { id: 'ab'.repeat(32), amount: '1', had: '0' })).status, 422));
+test('a stub that doesn’t exist can’t be refunded', async () =>
+  assert.equal((await post('refund', { id: 'ab'.repeat(32), amount: '1', had: '0' })).status, 422));
 test('the contract, not the server, caps the refund', async () => {
   const r = await post('refund', { id, amount: '1200000001', had: '0' });
   assert.equal(r.contract, '#4');
@@ -41,21 +64,37 @@ test('the relay only opens the one-time account it was asked for', async () => {
   const h = S.Keypair.random();
   const { xdr } = await post('hop', { account: h.publicKey() });
   const good = S.TransactionBuilder.fromXDR(xdr, NET);
-  const evil = new S.TransactionBuilder(new S.Account(good.source, String(BigInt(good.sequence) - 1n)), { fee: '10000', networkPassphrase: NET }).setTimeout(60)
-    .addOperation(S.Operation.payment({ destination: h.publicKey(), asset: S.Asset.native(), amount: '5000' })).build();
+  const evil = new S.TransactionBuilder(new S.Account(good.source, String(BigInt(good.sequence) - 1n)), {
+    fee: '10000',
+    networkPassphrase: NET,
+  })
+    .setTimeout(60)
+    .addOperation(S.Operation.payment({ destination: h.publicKey(), asset: S.Asset.native(), amount: '5000' }))
+    .build();
   assert.equal((await post('openHop', { account: h.publicKey(), xdr: evil.toXDR() })).status, 400);
   assert.equal((await post('openHop', { account: S.Keypair.random().publicKey(), xdr })).status, 400);
 });
 test('the relay won’t pay for just any transaction', async () => {
-  const k = S.Keypair.random(), me = k.publicKey();
-  const tx = (ops, from = me) => { const b = new S.TransactionBuilder(new S.Account(from, '1'), { fee: '100', networkPassphrase: NET }).setTimeout(60); ops.forEach(o => b.addOperation(o)); return b.build().toXDR(); };
-  const op = S.Operation, pay = op.payment({ destination: me, asset: USDC, amount: '1' }), drop = op.changeTrust({ asset: USDC, limit: '0' });
-  const merge = op.accountMerge({ destination: conf.relay }), close = tx([drop, merge]);
+  const k = S.Keypair.random(),
+    me = k.publicKey();
+  const tx = (ops, from = me) => {
+    const b = new S.TransactionBuilder(new S.Account(from, '1'), { fee: '100', networkPassphrase: NET }).setTimeout(60);
+    ops.forEach(o => b.addOperation(o));
+    return b.build().toXDR();
+  };
+  const op = S.Operation,
+    pay = op.payment({ destination: me, asset: USDC, amount: '1' }),
+    drop = op.changeTrust({ asset: USDC, limit: '0' });
+  const merge = op.accountMerge({ destination: conf.relay }),
+    close = tx([drop, merge]);
   const bad = {
     'something else': { xdr: tx([op.bumpSequence({ bumpTo: '9' })]), close },
     'another asset': { xdr: tx([op.payment({ destination: me, asset: S.Asset.native(), amount: '1' })]), close },
     'closing elsewhere': { xdr: tx([pay]), close: tx([drop, op.accountMerge({ destination: me })]) },
-    'relay as payer': { xdr: tx([op.payment({ source: conf.relay, destination: me, asset: USDC, amount: '1' })]), close },
+    'relay as payer': {
+      xdr: tx([op.payment({ source: conf.relay, destination: me, asset: USDC, amount: '1' })]),
+      close,
+    },
     'relay as source': { xdr: tx([pay], conf.relay), close: tx([drop, merge], conf.relay) },
     'relay closed': { close: tx([drop, merge], conf.relay) },
     'two accounts': { xdr: tx([pay], conf.wallet), close },
@@ -66,7 +105,8 @@ test('the relay won’t pay for just any transaction', async () => {
   for (const [n, body] of Object.entries(bad)) assert.equal((await post('forward', body)).status, 400, n);
 });
 test('the relay opens no account without a refund waiting', async () => {
-  const h = S.Keypair.random().publicKey(), { xdr } = await post('hop', { account: h });
+  const h = S.Keypair.random().publicKey(),
+    { xdr } = await post('hop', { account: h });
   assert.equal((await post('openHop', { account: h, xdr })).status, 400);
   assert.equal((await post('openHop', { id: 'ab'.repeat(32), account: h, xdr })).status, 422);
   assert.equal((await post('openHop', { id, account: h, xdr })).status, 422);
@@ -78,35 +118,68 @@ test('asking twice for the same refund pays once', async () => {
   assert.ok(b.already && !b.hash);
 });
 test('a refund that Stellar goes quiet on still pays once', { skip: !!process.env.BACKSTUB_URL }, async () => {
-  const real = S.rpc.Server.prototype.getTransaction; let lost = 0;
-  S.rpc.Server.prototype.getTransaction = function (...a) { return lost++ < 2 ? Promise.reject(new Error('lost')) : real.apply(this, a); };
+  const real = S.rpc.Server.prototype.getTransaction;
+  let lost = 0;
+  S.rpc.Server.prototype.getTransaction = function (...a) {
+    return lost++ < 2 ? Promise.reject(new Error('lost')) : real.apply(this, a);
+  };
   try {
     const ask = () => post('refund', { id, amount: '20000000', had: '10000000' });
-    const first = await ask(), again = await ask();
+    const first = await ask(),
+      again = await ask();
     assert.ok(first.hash && lost > 2);
     assert.ok(again.already);
-  } finally { S.rpc.Server.prototype.getTransaction = real; }
+  } finally {
+    S.rpc.Server.prototype.getTransaction = real;
+  }
 });
 test('a stub needs a payment, and each payment opens one', async () => {
-  const mine = await pay(), other = crypto.randomBytes(16).toString('hex');
+  const mine = await pay(),
+    other = crypto.randomBytes(16).toString('hex');
   assert.equal((await post('pay', { order: mine.order })).hash, mine.payment, 'asking twice pays once');
-  assert.equal((await post('open', { key: key(), order: other, payment: mine.payment })).status, 422, 'someone else’s payment');
-  assert.equal((await post('open', { key: key(), order: mine.order, payment: '00'.repeat(32) })).status, 422, 'no such payment');
-  const one = await post('open', { key: key(), ...mine }), two = await post('open', { key: key(), ...mine });
-  assert.ok(one.hash); assert.equal(two.hash, null); assert.equal(two.id, one.id);
+  assert.equal(
+    (await post('open', { key: key(), order: other, payment: mine.payment })).status,
+    422,
+    'someone else’s payment',
+  );
+  assert.equal(
+    (await post('open', { key: key(), order: mine.order, payment: '00'.repeat(32) })).status,
+    422,
+    'no such payment',
+  );
+  const one = await post('open', { key: key(), ...mine }),
+    two = await post('open', { key: key(), ...mine });
+  assert.ok(one.hash);
+  assert.equal(two.hash, null);
+  assert.equal(two.id, one.id);
 });
 test('a refund based on an old total is refused', async () => {
   assert.equal((await post('refund', { id, amount: '50000000', had: '0' })).contract, '#13');
 });
 test('a stranger can’t use up the buyer’s one-time accounts', async () => {
-  const ask = async sig => { const h = S.Keypair.random(), { xdr } = await post('hop', { account: h.publicKey() }), t = S.TransactionBuilder.fromXDR(xdr, S.Networks.TESTNET); t.sign(h); return post('openHop', { id, account: h.publicKey(), xdr: t.toXDR(), sig }); };
+  const ask = async sig => {
+    const h = S.Keypair.random(),
+      { xdr } = await post('hop', { account: h.publicKey() }),
+      t = S.TransactionBuilder.fromXDR(xdr, S.Networks.TESTNET);
+    t.sign(h);
+    return post('openHop', { id, account: h.publicKey(), xdr: t.toXDR(), sig });
+  };
   // Three may open before anyone approves. After that it takes the buyer's passkey.
-  for (let i = 0; i < 3; i++) assert.ok((await ask()).ledger);
+  const got = await Promise.all([...Array(10)].map(() => ask()));
+  assert.ok(got.filter(r => r.ledger).length <= 3, 'asking at once must not get around the limit');
+  for (let i = 0; i < 3 && (await ask()).ledger; i++);
   assert.equal((await ask()).status, 429);
   const client = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: 'x' })).toString('hex');
   assert.equal((await ask({ auth: '00', client, sig: '11'.repeat(64), key: 0 })).status, 422);
 });
 test('all three attacks are refused by the contract', async () => {
   const got = await Promise.all(['nv', 'em', 'hi'].map(kind => post('attack', { id, kind })));
-  assert.deepEqual(got.map(g => [g.blocked, g.error]), [[true, 'signature'], [true, 'signature'], [true, '#4']]);
+  assert.deepEqual(
+    got.map(g => [g.blocked, g.error]),
+    [
+      [true, 'signature'],
+      [true, 'signature'],
+      [true, '#4'],
+    ],
+  );
 });

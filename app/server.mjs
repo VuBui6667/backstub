@@ -7,15 +7,24 @@ import { answer, openShop, prepared } from './shop.mjs';
 const at = p => new URL(p, import.meta.url);
 // The shop's test accounts come from a seed, from setup.mjs, or are made up on the first start.
 const mine = at('.seed.local');
-if (!process.env.BACKSTUB_SEED && !fs.existsSync(at('.accounts.json')) && !fs.existsSync(mine)) fs.writeFileSync(mine, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
-openShop(process.env.BACKSTUB_SEED ? { seed: process.env.BACKSTUB_SEED }
-  : fs.existsSync(at('.accounts.json')) ? { accounts: JSON.parse(fs.readFileSync(at('.accounts.json'))) }
-  : { seed: fs.readFileSync(mine, 'utf8').trim() });
+if (!process.env.BACKSTUB_SEED && !fs.existsSync(at('.accounts.json')) && !fs.existsSync(mine))
+  fs.writeFileSync(mine, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+openShop(
+  process.env.BACKSTUB_SEED
+    ? { seed: process.env.BACKSTUB_SEED }
+    : fs.existsSync(at('.accounts.json'))
+      ? { accounts: JSON.parse(fs.readFileSync(at('.accounts.json'))) }
+      : { seed: fs.readFileSync(mine, 'utf8').trim() },
+);
 
 const files = { '/': ['index.html', 'text/html; charset=utf-8'], '/live.js': ['live.js', 'text/javascript'] };
 export const server = http.createServer(async (q, r) => {
-  const url = new URL(q.url, 'http://localhost'), file = q.method === 'GET' && Object.hasOwn(files, url.pathname) && files[url.pathname];
-  if (file) return r.writeHead(200, { 'content-type': file[1], 'cache-control': 'no-cache' }).end(fs.readFileSync(at('dist/' + file[0])));
+  const url = new URL(q.url, 'http://localhost'),
+    file = q.method === 'GET' && Object.hasOwn(files, url.pathname) && files[url.pathname];
+  if (file)
+    return r
+      .writeHead(200, { 'content-type': file[1], 'cache-control': 'no-cache' })
+      .end(fs.readFileSync(at('dist/' + file[0])));
   let body = '';
   for await (const c of q) if (body.length <= 20000) body += c; // read to the end, or the caller gets no answer
   const a = await answer(new Request(url, { method: q.method, body: body || undefined }), q.socket.remoteAddress);
@@ -23,5 +32,8 @@ export const server = http.createServer(async (q, r) => {
 });
 if (process.argv[1]?.endsWith('server.mjs')) {
   server.listen(process.env.PORT ?? 4180, () => console.log('Backstub on http://localhost:' + server.address().port));
-  prepared().then(() => console.log('Accounts ready'), () => {});
+  prepared().then(
+    () => console.log('Accounts ready'),
+    () => {},
+  );
 }

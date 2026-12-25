@@ -31,10 +31,16 @@ the service changes the address. A stub has no address to change.
 
 | Instead of a stub | What goes wrong |
 |---|---|
-| Email the buyer when a refund comes up, as [CoinGate](https://coingate.com/blog/post/how-crypto-refunds-work) does | Whoever is in the inbox, or in the shop's back office, can answer or change the address. |
+| Send the buyer a link to type an address into, as [BVNK](https://docs.bvnk.com/bvnk/use-cases/stablecoin-payments-for-platforms/auto-refund-payments/) does, or confirm it by email, as [CoinGate](https://coingate.com/blog/post/how-crypto-refunds-work) does | This is easier, and fine for many shops. But whoever gets the link, or into the inbox or the shop's back office, can put in an address of their own. A stub was locked to the buyer's device when they paid. |
+| Refund the address that paid, and let the buyer ask the exchange for it | BVNK says the money lands in "the exchange's pooled account", and the buyer "must submit the transaction hash to their exchange". The buyer has to know that, and the exchange has to help. |
 | Ask for a refund address at checkout, as in Circle's [Refund Protocol](https://www.circle.com/blog/refund-protocol-non-custodial-dispute-resolution-for-stablecoin-payments) | Circle says this "may be more difficult than it seems", because the customer may not have a wallet of their own. A passkey needs neither a wallet nor an address. |
 | Send the refund to a passkey wallet, as the [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/embedded-wallets) can | Those wallets "cannot send directly to exchanges". A stub can, with the memo. |
 | Use Stellar's claimable balances | They need the buyer's account up front, and an exchange customer doesn't have one. |
+
+**Why a contract, and not a passkey check on the shop's server?** Because the server is what an
+insider or an intruder gets into. Once a refund is on a stub, nobody who controls the shop, the
+payment company or the relay can send it somewhere else. The most they can do is wait 90 days and
+take it back. The page the buyer approves on still has to be honest, as [Limits](#limits) explains.
 
 A stub costs the buyer one extra tap at checkout, for a refund most will never need. So a
 shop would offer it to people who pay from an exchange, not to everyone.
@@ -166,10 +172,11 @@ cd app && npm test              # talks to the server the way an attacker would
 cd app && npm run test:browser  # whole journeys in Chromium, on testnet
 ```
 
-The browser tests need Playwright. They cover the normal path, a connection lost while
-the money is moving, a buyer who gives up half way, a stranger who tries to jam the
-transfer, a refund made on another computer, two stubs in two tabs, refunds that arrive while the
-buyer is collecting, and a lost first device.
+The browser tests need Playwright, once: `npm install --no-save playwright && npx playwright install chromium`.
+They cover the normal path, a connection lost while the money is moving, a buyer who gives up half
+way, a stranger who tries to jam the transfer, a refund made on another computer, two stubs in two
+tabs, refunds that arrive while the buyer is collecting, two devices collecting at once, and a lost
+first device. GitHub runs all of them on every push.
 
 ## Limits
 
@@ -190,6 +197,8 @@ buyer is collecting, and a lost first device.
   approves something else on that stub. It still only pays the address and amount approved.
 - **An exchange address without a memo is only caught if the account says it needs one**
   ([SEP-29](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0029.md)).
+- **Memos are sent as text.** An exchange that only accepts number or hash memos may not credit them.
+- **The demo has no button for the 90-day return.** `reclaim` is in the contract and its tests only.
 - **Nothing tells the buyer a refund has come in.** They see it when they open their stub.
 - **The contract takes the shop's word for the payment.** The demo shop checks it on Stellar
   first, but the contract itself can't.
