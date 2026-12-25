@@ -1,5 +1,6 @@
 // Clicks through the live demo in a real browser with virtual passkeys.
 //   node e2e.mjs exchange   nothing goes wrong
+//   node e2e.mjs muxed      an exchange address with the memo inside, in the demo and on the stub's own page
 //   node e2e.mjs retry      the answer gets lost half way, and a retry finishes it
 //   node e2e.mjs rescue     same, but the buyer gives up; the next visit finishes it
 //   node e2e.mjs dust      a stranger sends money to the one-time account to jam it
@@ -327,6 +328,7 @@ try {
     server?.closeAllConnections();
     process.exit(bad.length ? 1 : 0);
   }
+  if (mode === 'muxed') await p.fill('#amt', '60');
   await tap('[data-a=refund]');
   await h1('steal');
   say('refunded');
@@ -392,6 +394,56 @@ try {
     await me.h1('You collected your refund');
     if (bad.length) throw new Error('page errors: ' + bad);
     say('OK');
+    await b.close();
+    server?.close();
+    server?.closeAllConnections();
+    process.exit();
+  } else if (mode === 'muxed') {
+    const S = await import('@stellar/stellar-sdk'),
+      api = (n, body = {}) =>
+        fetch(url + 'api/' + n, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json()),
+      { exchange } = await api('config'),
+      id = new URL(p.url()).searchParams.get('stub'),
+      to = S.encodeMuxedAccountToAddress(S.encodeMuxedAccount(exchange, '555009'));
+    const shown = async () => {
+      const text = (await p.locator('.adr').innerText()).replace(/\s/g, '');
+      if (text !== to) throw new Error('the whole address isn’t shown: ' + text);
+    };
+    await tap('[data-a=to][data-v=wa]');
+    await p.fill('#addr', to);
+    await tap('[data-a=claim]');
+    await p.locator('.err', { hasText: 'Pick “Exchange account”' }).waitFor({ timeout: 20000 });
+    await tap('[data-a=to][data-v=ex]');
+    await p.fill('#addr', to);
+    await p.locator('#memo').waitFor({ state: 'detached' });
+    await shot('typed');
+    await tap('[data-a=claim]');
+    await p.locator('.sheet').waitFor({ timeout: 30000 });
+    await shown();
+    await shot('review');
+    await tap('[data-a=yes]');
+    await h1('You have your money back');
+    say('collected in the demo');
+    if (!(await api('refund', { id, amount: '600000000', had: '600000000' })).hash) throw new Error('no refund');
+    await p.goto(url + 'stub?stub=' + id);
+    await h1('Your refund is here');
+    await tap('[data-a=go][data-v=where]');
+    await tap('[data-a=to][data-v=ex]');
+    await p.fill('#addr', to);
+    await p.locator('#memo').waitFor({ state: 'detached' });
+    await tap('[data-a=check]');
+    await h1('Check it before');
+    await shown();
+    await shot('there');
+    await tap('[data-a=approve]');
+    await h1('Your money is sent');
+    const { _embedded } = await (
+      await fetch(`https://horizon-testnet.stellar.org/accounts/${exchange}/payments?order=desc&limit=20`)
+    ).json();
+    const got = _embedded.records.filter(r => r.to_muxed === to && r.to_muxed_id === '555009');
+    if (got.length !== 2 || got.some(r => r.type !== 'payment')) throw new Error('payments seen: ' + got.length);
+    if (bad.length) throw new Error('page errors: ' + bad);
+    say('both arrived as ordinary payments. OK');
     await b.close();
     server?.close();
     server?.closeAllConnections();

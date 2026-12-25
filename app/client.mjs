@@ -9,6 +9,7 @@ import {
   Contract,
   Keypair,
   Networks,
+  MuxedAccount,
   StrKey,
   TransactionBuilder,
   nativeToScVal,
@@ -107,6 +108,8 @@ export async function readStub(id) {
 export const place = (stub, s) => ({ contract: CONTRACT, networkPassphrase: NET, stub, nonce: s.nonce });
 export const sign = (ask, s) =>
   approve(ask, { keys: s.keys, passkeys: [...(load().creds ?? []), ...read('backstub-keys', [])] });
+/** An exchange tells its customers apart by a memo, or by an address that holds the memo (M…). */
+const muxed = a => StrKey.isValidMed25519PublicKey(a);
 const usdc = a => a?.balances.find(b => b.asset_code === 'USDC' && b.asset_issuer === USDC.issuer)?.balance;
 
 // Refunds on their way to an exchange. Each has a one-time account whose key is
@@ -252,17 +255,18 @@ export const live = {
       await config();
       return live.look(cur, (live.now = await readStub(cur)));
     }
-    if (!StrKey.isValidEd25519PublicKey(addr)) throw new Error('That address has a typo. Copy it again.');
+    const whole = muxed(addr);
+    if (!whole && !StrKey.isValidEd25519PublicKey(addr)) throw new Error('That address has a typo. Copy it again.');
     if (enc.encode(memo).length > 28) throw new Error('That memo is too long. Stellar allows 28 characters.');
-    const a = await acct(addr);
+    const a = await acct(whole ? MuxedAccount.fromAddress(addr, '0').baseAccount().accountId() : addr);
     if (!a) throw new Error('No Stellar account exists at that address yet.');
     if (usdc(a) === undefined) throw new Error('That account can’t receive USDC yet. Add USDC in the wallet first.');
     // Accounts that share one address between customers can say so (SEP-29).
-    if (!memo && a.data?.['config.memo_required'] === 'MQ==')
+    if (!memo && !whole && a.data?.['config.memo_required'] === 'MQ==')
       throw new Error('That’s an exchange address. It needs a memo, or the money gets lost. Pick “Exchange account”.');
     const c = await config();
     live.now = await readStub(cur);
-    if (memo && live.now.refunded > live.now.collected) openEarly(cur, c);
+    if ((memo || whole) && live.now.refunded > live.now.collected) openEarly(cur, c);
     return live.look(cur, live.now);
   },
 
@@ -282,7 +286,8 @@ export const live = {
       throw new Error('The amount on this stub has changed. Go back and review it again.');
 
     if (early?.stub !== stub || Date.now() - early.at > 3e5) early = null;
-    const hop = memo ? (early?.hop ?? Keypair.random()) : null,
+    // Exchanges look for ordinary payments, so theirs goes through a one-time account.
+    const hop = memo || muxed(addr) ? (early?.hop ?? Keypair.random()) : null,
       to = hop?.publicKey() ?? addr;
     const ask = await collectMessage({ ...place(stub, s), to, amount: left });
     say('Approve on your device.');
@@ -341,7 +346,7 @@ export const live = {
   },
 
   async finish(t, { addr, memo }, c, say) {
-    say('Step 3 of 3: sending it with your memo…', 2);
+    say('Step 3 of 3: sending it to the exchange…', 2);
     const hop = Keypair.fromSecret(t.key);
     // Whatever a stranger put on that account, it only counts once the stub has paid.
     if (!paidOut(t, await readStub(t.stub))) throw new Error('The stub hasn’t paid out yet. Try again.');

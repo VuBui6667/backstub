@@ -74,11 +74,24 @@ export const units = (text, digits = 7) => {
   return BigInt(a + b.padEnd(7, '0')) || null;
 };
 export const short = a => a.slice(0, 4) + '…' + a.slice(-4);
-/** All 56 characters in groups of four, so two addresses can be compared. */
+/** Every character, in groups of four, so two addresses can be compared. */
 export const whole = a => {
   const g = a.match(/.{1,4}/g);
-  return [0, 4, 8, 12].map(i => g.slice(i, i + 4).join(' ')).join('<br>');
+  return [0, 4, 8, 12, 16]
+    .filter(i => i < g.length)
+    .map(i => g.slice(i, i + 4).join(' '))
+    .join('<br>');
 };
+/** An exchange's deposit address with the memo already inside (SEP-23). */
+export const holdsMemo = a => a.trim()[0] === 'M';
+/** What's wrong with a destination, before Stellar is asked. */
+export function wrongAddress(a, exchange) {
+  if (!/^([GC][A-Z2-7]{55}|M[A-Z2-7]{68})$/.test(a))
+    return 'Check the address. It starts with G or C and has 56 characters, or starts with M and has 69.';
+  if (exchange && a[0] === 'C')
+    return 'Exchange deposit addresses start with G or M. For a smart wallet, pick “My own wallet”.';
+  if (!exchange && a[0] === 'M') return 'An address that starts with M is an exchange’s. Pick “Exchange account”.';
+}
 const day = (d, o) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...o });
 const nth = d => Math.floor((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5 + 0.5);
 export const date = d => (nth(d) === 0 ? 'Today' : nth(d) === -1 ? 'Yesterday' : day(d));

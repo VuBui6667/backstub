@@ -1,5 +1,5 @@
 // The way to an exchange. A contract can't put a memo on a payment, and an exchange
-// needs one. So the stub pays a one-time account, and that account pays the exchange.
+// needs one, or an address with the memo inside (M…). So the stub pays a one-time account, and that account pays the exchange.
 //
 //   1. The relay opens the account with `openAccount`. The buyer's browser holds its key.
 //   2. The browser signs `onward` before the stub pays out.

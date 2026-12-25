@@ -16,12 +16,16 @@ Built for Stellar Hacks: Full Orbit.
 ## Why refunds get lost
 
 About [70% of stablecoin checkout payments](https://www.prnewswire.com/news-releases/stablecoin-fees-could-add-10-to-a-20-purchase-research-finds-ahead-of-black-friday-302951697.html)
-to Orbital's merchants came straight from exchange accounts in August to October 2026. Such a
+to Orbital's merchants came straight from exchange accounts in August to October 2026. That covers all
+the networks they take, not Stellar alone. Such a
 payment comes from a wallet the exchange shares between thousands of customers, so nothing says
 whose refund it is. Stripe's docs warn shops about it:
 
 > "If your customer paid from an exchange or omnibus wallet, they might not be able to recover refunded funds."
 > [Stripe](https://docs.stripe.com/payments/deposit-mode-stablecoin-payments), about Base, Tempo and Solana. Exchanges on Stellar share wallets the same way.
+
+On Stellar, [Kraken](https://blog.kraken.com/product/new-features/usdc-deposits-and-withdrawals-now-available-on-stellar) and [Coinbase](https://stellar.org/blog/coinbase-integrates-with-usdc-on-stellar) both announced
+USDC deposits and withdrawals, so a buyer can pay from there and get a refund there.
 
 Payment services such as BitPay ask the buyer for an address by email, some with a login on top.
 The buyer then has to trust that nobody else is in that account, and that nobody at the shop or
@@ -249,6 +253,10 @@ The wallet there is a stand-in that speaks the Varial extension's messages. The 
 - **An exchange address without a memo is only caught if the account says it needs one**
   ([SEP-29](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0029.md)).
 - **Memos are sent as text.** An exchange that only accepts number or hash memos may not credit them.
+  A deposit address that starts with M has the memo inside and needs none. Kraken gives those out for XLM.
+- **A stranger can make the relay lend out XLM.** Each one-time account borrows about 1 XLM until it's closed,
+  and stub IDs are public. The relay opens at most 60 an hour before a passkey has signed, for all stubs together.
+  On mainnet it would need tighter limits.
 - **The demo has no button for the 90-day return.** The Refund Desk shows one after 90 days, and nobody
   has been able to press it yet. `reclaim` is covered by the contract's tests.
 - **Notifications are optional, and don't work everywhere.** The buyer can ask their device for one
@@ -260,6 +268,14 @@ The wallet there is a stand-in that speaks the Varial extension's messages. The 
   money, or recover money already sent to the wrong wallet.
 - In the demo, any visitor can play the shop. A real shop's refund call would sit behind
   its own login.
+
+## What comes next
+
+The first customers would be payment companies that already take stablecoins for shops. They answer the "where is my refund" emails today, and one integration covers all their shops. Sellers without an app come second, through the Refund Desk.
+
+On testnet, Backstub's relay pays the fees, about 0.12 XLM per stub. On mainnet the payment company or seller would pay them, with a small fee per stub on top. The buyer would never pay. No company has agreed to this yet.
+
+Before real money: an audit of the contract, small refunds to real accounts at Kraken and Coinbase to see how each credits them, limits on what the relay can be made to spend, then a pilot with one payment company.
 
 ## Layout
 

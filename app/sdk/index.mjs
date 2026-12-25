@@ -40,7 +40,13 @@ export function backstub({
   const build = (account, op, seconds = EXPIRES) =>
     new TransactionBuilder(account, { fee: '100000', networkPassphrase }).setTimeout(seconds).addOperation(op).build();
   async function rehearse(tx) {
-    const sim = await server.simulateTransaction(tx);
+    // A rehearsal changes nothing, so when a public server is busy it can simply be asked again.
+    let sim;
+    for (let n = 1; !sim; n++)
+      sim = await server.simulateTransaction(tx).catch(async e => {
+        if (n === 4) throw e;
+        await sleep(600 * n);
+      });
     if (!sim.error) return sim;
     const why = contractError(sim.error);
     throw Object.assign(new Error(why ? `The contract refused this: ${why.name}` : sim.error), { contract: why?.name });

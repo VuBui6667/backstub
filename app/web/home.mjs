@@ -18,6 +18,8 @@ import {
   store,
   stored,
   whole,
+  holdsMemo,
+  wrongAddress,
 } from './ui.mjs';
 
 const $ = id => document.getElementById(id),
@@ -102,7 +104,7 @@ const V = [
           `<button type="button" data-a="to" data-v="${k}" aria-pressed="${S.to === k}">${icon(i)}<span>${t}</span></button>`,
       )
       .join('')}</div>
-<div class="where ${S.to}">${field('addr', S.to === 'ex' ? 'Deposit address' : 'Wallet address', S.addr, { ph: S.to === 'ex' ? 'G…' : 'G… or C…', mono: 1 })}${S.to === 'ex' ? field('memo', 'Memo', S.memo, { ph: '123456', mono: 1 }) : ''}</div>${S.sheet ? '' : fault(S.err)}
+<div class="where ${S.to}">${field('addr', S.to === 'ex' ? 'Deposit address' : 'Wallet address', S.addr, { ph: S.to === 'ex' ? 'G… or M…' : 'G… or C…', mono: 1 })}${S.to !== 'ex' ? '' : holdsMemo(S.addr) ? '<p class="p sm">This address has your memo inside, so you don’t need another one.</p>' : field('memo', 'Memo', S.memo, { ph: '123456', mono: 1 })}</div>${S.sheet ? '' : fault(S.err)}
 <div class="row wide">${btn('Review', 'claim', '', { busy: S.busy === 'claim', say: 'Checking…' })}${btn(S.to === 'ex' ? 'Use our test exchange' : 'Use our test wallet', 'fill', 's', { off: S.busy })}</div>`,
   ],
   () => [
@@ -110,12 +112,15 @@ const V = [
     S.done[2]
       ? 'It’s at your exchange’s deposit address, with your memo.'
       : S.done[1]
-        ? 'It’s in your wallet.'
+        ? holdsMemo(S.done[1])
+          ? 'It’s at your exchange’s deposit address.'
+          : 'It’s in your wallet.'
         : 'It left the stub.',
     `<dl class="rv">${S.done[1] ? `<div><dt>To</dt><dd class="mono">${esc(S.done[1])}</dd></div>` : ''}${S.done[2] ? `<div><dt>Memo</dt><dd class="mono">${esc(S.done[2])}</dd></div>` : ''}${S.done[3] ? `<div><dt>Proof</dt><dd><a href="${TX + esc(S.done[3])}" target="_blank" rel="noopener">See it on Stellar</a></dd></div>` : ''}</dl>
 <div class="row wide"><a class="b" href="#use">Use it in your app</a>${btn('Start again', 'reset', 's')}</div>`,
   ],
 ];
+const memoFor = () => (S.to === 'ex' && !holdsMemo(S.addr) ? S.memo.trim() : '');
 const cents = () => {
   const x = S.amt.trim().replace(/,(?=\d{3}(\D|$))/g, '').replace(',', '.'); // prettier-ignore
   return /^\d+(\.\d{1,2})?$/.test(x) ? Math.round(+x * 100) : 0;
@@ -165,7 +170,7 @@ function draw() {
     $('M'),
     S.sheet
       ? `<div class="scr keep sheet"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="dh"><h2 id="sh">Check it before you approve</h2>${S.busy ? '' : ibtn('x', 'Close', 'close')}</div><div class="big">${m(left())}<small>USDC</small></div>
-<dl class="rv"><div><dt>To</dt><dd class="adr">${whole(S.addr.trim())}</dd></div>${S.to === 'ex' ? `<div><dt>Memo</dt><dd class="mono">${esc(S.memo)}</dd></div>` : ''}</dl><div class="acts">${fault(S.err)}${btn('Approve and send', 'yes', '', { busy: S.busy === 'yes', say: S.say })}<p class="p sm mid">${S.busy ? 'This usually takes under 30 seconds, and up to a minute when Stellar’s test network is slow.' : 'Your device asks for this, not Backstub.'}</p></div></div></div>`
+<dl class="rv"><div><dt>To</dt><dd class="adr">${whole(S.addr.trim())}</dd></div>${S.to === 'ex' ? `<div><dt>Memo</dt><dd class="mono">${esc(memoFor() || 'Inside the address')}</dd></div>` : ''}</dl><div class="acts">${fault(S.err)}${btn('Approve and send', 'yes', '', { busy: S.busy === 'yes', say: S.say })}<p class="p sm mid">${S.busy ? 'This usually takes under 30 seconds, and up to a minute when Stellar’s test network is slow.' : 'Your device asks for this, not Backstub.'}</p></div></div></div>`
       : '',
   );
   $('page').inert = !!S.sheet;
@@ -235,13 +240,12 @@ const acts = {
   },
   async claim() {
     const a = S.addr.trim(),
-      memo = S.to === 'ex' ? S.memo.trim() : '';
+      memo = memoFor();
     if (!a) throw new Error(`Enter an address, or use our test ${S.to === 'ex' ? 'exchange' : 'wallet'}.`);
-    if (!/^[GC][A-Z2-7]{55}$/.test(a))
-      throw new Error('Check the address. It has 56 characters and starts with G or C.');
-    if (S.to === 'ex' && a[0] === 'C')
-      throw new Error('Exchange deposit addresses start with G. For a smart wallet, pick “My own wallet”.');
-    if (S.to === 'ex' && !memo) throw new Error('Add your memo, or the exchange can’t tell the money is yours.');
+    const wrong = wrongAddress(a, S.to === 'ex');
+    if (wrong) throw new Error(wrong);
+    if (S.to === 'ex' && !memo && !holdsMemo(a))
+      throw new Error('Add your memo, or the exchange can’t tell the money is yours.');
     const d = await live.check(a, memo);
     // A refund may have come in since this page last looked.
     if (d.ref !== S.ref || d.got !== S.got) Object.assign(S, d);
@@ -251,7 +255,7 @@ const acts = {
     const c = left();
     S.say = 'Approve on your device…';
     draw();
-    const r = await live.collect({ addr: S.addr.trim(), memo: S.to === 'ex' ? S.memo.trim() : '', cents: c }, say);
+    const r = await live.collect({ addr: S.addr.trim(), memo: memoFor(), cents: c }, say);
     S.sheet = '';
     S.done = [m(c), short(r.addr), r.memo, r.hash];
     S.got += c;
@@ -292,8 +296,9 @@ listen(run);
 document.addEventListener('input', e => {
   const { id, value } = e.target;
   if (!['amt', 'addr', 'memo'].includes(id)) return;
+  const turned = id === 'addr' && holdsMemo(value) !== holdsMemo(S.addr);
   S[id] = value;
-  if (id === 'amt') draw();
+  if (id === 'amt' || turned) draw();
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && S.sheet && !S.busy) run('close');

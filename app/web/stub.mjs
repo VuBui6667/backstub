@@ -36,6 +36,8 @@ import {
   units,
   usdc,
   whole,
+  holdsMemo,
+  wrongAddress,
 } from './ui.mjs';
 
 const root = document.getElementById('a'),
@@ -118,6 +120,7 @@ const other = () => {
   const more = (keys().find(k => S.s.keys.includes(k.key))?.more ?? []).filter(x => x !== id);
   return more.map(x => btn('You have another stub for this order', '', 's', { href: 'stub?stub=' + x })).join('');
 };
+const memoFor = () => (S.to === 'ex' && !holdsMemo(S.addr) ? S.memo : '');
 const finish = () => (S.to === 'ex' ? 'your exchange' : 'your wallet');
 
 const screens = {
@@ -215,8 +218,8 @@ const screens = {
             `<button type="button" class="opt" data-a="to" data-v="${k}" aria-pressed="${S.to === k}"><span class="sq">${icon(i)}</span><span class="gr"><b>${t}</b><span class="p">${d}</span></span>${icon('ck')}</button>`,
         )
         .join('')}</div>
-<div class="stack">${field('addr', S.to === 'ex' ? 'Deposit address' : 'Wallet address', S.addr, { ph: S.to === 'ex' ? 'G…' : 'G… or C…', paste: 1, mono: 1, bad: S.err && S.at !== 'memo' })}${S.to === 'ex' ? field('memo', 'Memo', S.memo, { ph: '123456', paste: 1, mono: 1, bad: S.err && S.at === 'memo' }) : ''}
-${S.err ? fault(S.err) : S.to === 'ex' ? '<p class="p">In your exchange’s app, look under Deposit, USDC, Stellar. You need both, or the money can’t reach you.</p>' : ''}
+<div class="stack">${field('addr', S.to === 'ex' ? 'Deposit address' : 'Wallet address', S.addr, { ph: S.to === 'ex' ? 'G… or M…' : 'G… or C…', paste: 1, mono: 1, bad: S.err && S.at !== 'memo' })}${S.to === 'ex' && !holdsMemo(S.addr) ? field('memo', 'Memo', S.memo, { ph: '123456', paste: 1, mono: 1, bad: S.err && S.at === 'memo' }) : ''}
+${S.err ? fault(S.err) : S.to === 'ex' && holdsMemo(S.addr) ? '<p class="p">This address has your memo inside, so you don’t need another one.</p>' : S.to === 'ex' ? '<p class="p">In your exchange’s app, look under Deposit, USDC, Stellar. You need both, or the money can’t reach you.</p>' : ''}
 <div><button type="button" class="ln-b" data-a="sample">${S.to === 'ex' ? 'Use our test exchange' : 'Use our test wallet'}</button></div></div>
 <div class="acts">${btn('Continue', 'check', '', { busy: S.busy === 'check', say: 'Checking the address…' })}</div>`,
       paper(),
@@ -226,8 +229,8 @@ ${S.err ? fault(S.err) : S.to === 'ex' ? '<p class="p">In your exchange’s app,
   review: () =>
     split(
       `<h1 tabindex="-1">Check it before you approve</h1><div class="big">${usdc(S.now)}<small>USDC</small></div>
-<dl class="rv"><div><dt>To</dt><dd class="adr">${whole(S.addr)}</dd></div>${S.to === 'ex' ? `<div><dt>Memo</dt><dd class="mono">${esc(S.memo)}</dd></div>` : ''}<div><dt>Fee</dt><dd>None</dd></div><div><dt>Takes</dt><dd>Usually under a minute</dd></div></dl>
-<div class="acts">${S.err ? fault(S.err) : `<p class="p">Compare the address${S.to === 'ex' ? ' and memo with your exchange' : ' with your wallet'}. Once it’s sent, nobody can bring it back.</p>`}${btn('Approve and send', 'approve', '', { busy: S.busy === 'approve', say: 'Approve on your device…' })}</div>`,
+<dl class="rv"><div><dt>To</dt><dd class="adr">${whole(S.addr)}</dd></div>${S.to === 'ex' ? `<div><dt>Memo</dt><dd class="mono">${esc(memoFor() || 'Inside the address')}</dd></div>` : ''}<div><dt>Fee</dt><dd>None</dd></div><div><dt>Takes</dt><dd>Usually under a minute</dd></div></dl>
+<div class="acts">${S.err ? fault(S.err) : `<p class="p">Compare the address${S.to === 'ex' ? (memoFor() ? ' and memo' : '') + ' with your exchange' : ' with your wallet'}. Once it’s sent, nobody can bring it back.</p>`}${btn('Approve and send', 'approve', '', { busy: S.busy === 'approve', say: 'Approve on your device…' })}</div>`,
       paper(),
       'step',
       'where',
@@ -260,7 +263,9 @@ ${S.err ? fault(S.err) : S.to === 'ex' ? '<p class="p">In your exchange’s app,
       'Your money is sent',
       S.done.memo
         ? 'It’s at your deposit address with your memo. Your exchange adds it to your balance.'
-        : 'It’s in your wallet.',
+        : holdsMemo(S.done.addr)
+          ? 'It’s at your deposit address. Your exchange adds it to your balance.'
+          : 'It’s in your wallet.',
       btn('See it on Stellar', '', 's', { i: 'out', href: TX + S.done.hash }) + btn('Done', 'reload', 's'),
       receipt(
         head() + ln('To', short(S.done.addr)) + (S.done.memo ? ln('Memo', esc(S.done.memo)) : ''),
@@ -381,15 +386,13 @@ const acts = {
     S.memo = S.memo.trim();
     S.at = '';
     if (!S.addr) throw new Error('Paste the address first.');
-    if (!/^[GC][A-Z2-7]{55}$/.test(S.addr))
-      throw new Error('Check the address. It has 56 characters and starts with G or C.');
-    if (S.to === 'ex' && S.addr[0] === 'C')
-      throw new Error('Exchange deposit addresses start with G. For a smart wallet, pick “My own wallet”.');
-    if (S.to === 'ex' && !S.memo) {
+    const wrong = wrongAddress(S.addr, S.to === 'ex');
+    if (wrong) throw new Error(wrong.replace('“Exchange account”', '“My exchange account”'));
+    if (S.to === 'ex' && !S.memo && !holdsMemo(S.addr)) {
       S.at = 'memo';
       throw new Error('Add your memo, or the exchange can’t tell the money is yours.');
     }
-    await live.check(S.addr, S.to === 'ex' ? S.memo : '').catch(e => {
+    await live.check(S.addr, memoFor()).catch(e => {
       throw new Error(e.message.replace('“Exchange account”', '“My exchange account”'));
     });
     S.s = await readStub(id);
@@ -405,7 +408,7 @@ const acts = {
         S.screen = 'sending';
         draw();
       };
-    const go = () => live.collect({ addr: S.addr, memo: S.to === 'ex' ? S.memo : '', cents: S.now / 100000n }, say);
+    const go = () => live.collect({ addr: S.addr, memo: memoFor(), cents: S.now / 100000n }, say);
     S.halfway = S.slow = 0;
     try {
       S.done = await go();
@@ -482,8 +485,9 @@ listen(run);
 document.addEventListener('input', e => {
   const k = e.target.id;
   if (!(k in S)) return;
+  const turned = k === 'addr' && holdsMemo(e.target.value) !== holdsMemo(S.addr);
   S[k] = e.target.value;
-  if (S.err) {
+  if (S.err || turned) {
     S.err = '';
     draw();
   }

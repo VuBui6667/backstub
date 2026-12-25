@@ -848,8 +848,12 @@ const api = {
       throw new Say(CODES[7], 422);
     const tries = sig === undefined ? id + ' early' : id;
     if (hops.get(tries) >= (sig === undefined ? 3 : 8)) throw new Say('Too many tries. Come back in an hour.', 429);
+    // Stub IDs are public, so the unsigned ones also have a limit for all stubs together. Past it,
+    // a buyer only waits a little longer: the page asks again once their passkey has signed.
+    if (sig === undefined && hops.get('early') >= 60) throw new Say('Too many tries. Come back in an hour.', 429);
     // Counted before anything is awaited, so asking many times at once doesn't help.
     hops.set(tries, (hops.get(tries) ?? 0) + 1);
+    if (sig === undefined) hops.set('early', (hops.get('early') ?? 0) + 1);
     topUp();
     return inLine(lane.publicKey(), async () => {
       theirs.sign(relay, lane);
@@ -857,6 +861,7 @@ const api = {
       return { hash, ledger: result.ledger };
     }).catch(e => {
       hops.set(tries, hops.get(tries) - 1);
+      if (sig === undefined) hops.set('early', hops.get('early') - 1);
       throw e;
     });
   },
