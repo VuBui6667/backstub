@@ -75,19 +75,26 @@ npm start        # http://localhost:4180
 `npm run setup` writes the test accounts' secret keys to `app/.accounts.json`, which git
 ignores.
 
-### Host it
+### Put it online
 
-[`render.yaml`](render.yaml) describes the demo for Render: create a Blueprint from this
-repository and there is nothing to fill in. Anywhere else, build `app/Dockerfile` and set
-`BACKSTUB_SEED` to 32 or more random characters. The server makes and funds its test
-accounts from that seed. Set `TRUST_PROXY=1` behind a proxy.
+It runs on Cloudflare's free plan. The page is a Pages site. The shop is a Worker with one
+Durable Object, so its transactions wait in one line. Change the name `backstub` in
+`app/pages/wrangler.jsonc`, `app/worker/wrangler.jsonc` and `app/package.json` for a copy
+of your own.
 
-Passkeys need HTTPS everywhere except localhost. Run a single instance, because the server
-queues its own transactions in memory.
+```sh
+cd app
+npx wrangler secret put BACKSTUB_SEED --cwd worker   # 32 or more random characters
+npm run deploy
+```
+
+The server makes and funds its test accounts from that seed. Start it once on your computer
+with `BACKSTUB_SEED` set before the first deploy, because making the accounts takes more
+requests than Cloudflare allows in one call.
 
 ## Use it from a shop
 
-The shop makes two contract calls. [`app/server.mjs`](app/server.mjs) shows both.
+The shop makes two contract calls. [`app/shop.mjs`](app/shop.mjs) shows both.
 
 | When | Call |
 |---|---|

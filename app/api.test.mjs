@@ -3,23 +3,23 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import * as S from '@stellar/stellar-sdk';
-import { server } from './server.mjs';
 
 const NET = S.Networks.TESTNET;
 const USDC = new S.Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
-let url, conf, id;
+let url, conf, id, server;
 const post = async (name, body, raw) => {
   const r = await fetch(url + name, { method: 'POST', body: raw ?? JSON.stringify(body ?? {}) });
   return { status: r.status, ...(await r.json()) };
 };
 const key = () => crypto.createECDH('prime256v1').generateKeys('hex');
 before(async () => {
-  await new Promise(r => server.listen(0, r));
-  url = `http://localhost:${server.address().port}/api/`;
+  // Set BACKSTUB_URL to test a server that is already running.
+  if (!process.env.BACKSTUB_URL) { ({ server } = await import('./server.mjs')); await new Promise(r => server.listen(0, r)); }
+  url = (process.env.BACKSTUB_URL ?? `http://localhost:${server.address().port}/`) + 'api/';
   conf = await post('config');
   id = (await post('open', { key: key() })).id;
 });
-after(() => { server.close(); server.closeAllConnections(); });
+after(() => { server?.close(); server?.closeAllConnections(); });
 
 test('config gives out public keys only', () => assert.ok(!JSON.stringify(conf).match(/"S[A-Z2-7]{55}"/)));
 test('nonsense is turned away', async () => {

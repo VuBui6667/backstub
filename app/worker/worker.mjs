@@ -1,0 +1,18 @@
+// The shop on Cloudflare. One Durable Object answers everybody, so the shop's
+// transactions wait in one line and never collide.
+import { DurableObject } from 'cloudflare:workers';
+import { answer, openShop } from '../shop.mjs';
+
+export class Shop extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    openShop({ seed: env.BACKSTUB_SEED });
+  }
+  fetch(q) {
+    return answer(q, q.headers.get('cf-connecting-ip') ?? '');
+  }
+}
+
+export default {
+  fetch: (q, env) => env.SHOP.get(env.SHOP.idFromName('shop')).fetch(q),
+};

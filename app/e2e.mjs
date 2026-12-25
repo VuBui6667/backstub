@@ -98,5 +98,5 @@ try {
   }
   if (bad.length) throw new Error('page errors: ' + bad);
   say('OK');
-} catch (e) { say('FAILED', e.message.split('\n')[0], '|', await me.p.locator('.err').allInnerTexts().catch(() => ''), await me.p.locator('h1').innerText().catch(() => '')); await me.shot('failed').catch(() => {}); process.exitCode = 1; }
+} catch (e) { say('FAILED', e.message.split('\n')[0], '|', await me.p.locator('.err').allInnerTexts().catch(() => ''), await me.p.locator('h1').innerText().catch(() => '')); await me.shot('failed')?.catch?.(() => {}); process.exitCode = 1; }
 await b.close(); server?.close(); server?.closeAllConnections();

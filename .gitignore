@@ -4,3 +4,7 @@ node_modules
 target
 dist
 test_snapshots
+site
+.wrangler
+.dev.vars
+.seed
