@@ -4,8 +4,18 @@ import { friendbot } from './friendbot.mjs';
 
 export const USDC = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
 export const horizon = new Horizon.Server('https://horizon-testnet.stellar.org');
+/** Horizon is several servers, and one can be a moment behind the others. */
+async function load(address, tries = 5) {
+  try {
+    return await horizon.loadAccount(address);
+  } catch (e) {
+    if (e.response?.status !== 404 || tries < 2) throw e;
+    await new Promise(r => setTimeout(r, 1500));
+    return load(address, tries - 1);
+  }
+}
 const send = async (key, op, memo) => {
-  const b = new TransactionBuilder(await horizon.loadAccount(key.publicKey()), {
+  const b = new TransactionBuilder(await load(key.publicKey()), {
     fee: '100000',
     networkPassphrase: Networks.TESTNET,
   });

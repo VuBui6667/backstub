@@ -35,7 +35,12 @@ const paid = await stubs.received({
       const seller = await testSeller();
       S.payment = await testPayment(seller.publicKey(), '20');
       S.stubs = backstub({ contract, shop: seller, site });
-      S.paid = await S.stubs.received({ payment: S.payment, asset: USDC });
+      // Stellar's servers can take a moment to agree that it arrived.
+      for (let i = 0; i < 6 && !S.paid; i++) {
+        if (i) await new Promise(r => setTimeout(r, 1500));
+        S.paid = await S.stubs.received({ payment: S.payment, asset: USDC });
+      }
+      if (!S.paid) throw new Error('Stellar hasn’t shown the payment yet. Try again in a moment.');
       return `Paid. <a href="${TX + S.payment}">See it on Stellar</a>`;
     },
   },
