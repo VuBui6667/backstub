@@ -150,7 +150,7 @@ async function sale() {
   }
   const c = await context(1120, 776);
   await c.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const p = await c.newPage(), q = await (await context(390, 690)).newPage();
+  const p = await c.newPage(), q = await (await context(390, 730)).newPage();
   await p.addInitScript(([s, k, o]) => {
     localStorage.setItem('backstub-desk-test', s);
     localStorage.getItem('backstub-desk-' + k) ?? localStorage.setItem('backstub-desk-' + k, o);
@@ -184,7 +184,7 @@ async function sale() {
   await Promise.all([h1(q, 'is missing'), det('19.00')]); d.on('missing');
   await wait(6000);
   await testPayment(seller.publicKey(), '1', memo);
-  await Promise.all([h1(q, 'Paid. The seller'), det('Open the stub')]); d.on('paid');
+  await Promise.all([h1(q, 'Paid. The seller'), p.locator('.or', { hasText: 'Paid. Open the stub.' }).waitFor({ timeout: 90000 })]); d.on('paid');
   await d.press('.det [data-a=open]', 'open', 'paid', 4);
   await Promise.all([h1(q, 'No refund yet'), det('ready if you need')]); d.on('ready');
   await m.press('[data-a=go][data-v=ask]', 'ask', 'ready', 3);
@@ -198,12 +198,13 @@ async function sale() {
   await p.locator('.dlg #amount').waitFor();
   await d.press('.dlg button:has-text("Refund 20.00")', 'confirm', 'refund', 1.5);
   await Promise.all([h1(q, 'Your refund is here'), p.locator('.dlg').waitFor({ state: 'detached', timeout: 90000 })]); d.on('arrived');
-  await m.press('[data-a=go][data-v=where]', 'collect', 'arrived', 4);
+  await d.press('[data-a=view][data-v=orders]', 'orders', 'arrived', 1.3);
+  await m.press('[data-a=go][data-v=where]', 'collect', 'arrived', 5.5);
   await m.press('[data-a=sample]', 'sample', 'collect', 1.9);
   await m.press('[data-a=check]', 'check', 'sample', 1.8);
   await h1(q, 'Check it before');
   await m.press('[data-a=approve]', 'approve', 'check', 1.7);
-  await h1(q, 'Your money is sent'); d.on('sent');
+  await Promise.all([h1(q, 'Your money is sent'), det('has collected it')]); d.on('sent');
   await wait(6000);
   const tx = await q.locator('a[href*="/tx/"]').last().getAttribute('href');
   const r = { seller: d.cut(), buyer: m.cut() };

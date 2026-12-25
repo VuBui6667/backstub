@@ -112,31 +112,32 @@
  "seller": {
   "ev": {
    "start": 0,
-   "add": 5,
-   "create": 7.89,
-   "copy": 9.67,
-   "opened": 11.66,
-   "save": 16.65,
-   "details": 17,
+   "add": 5.01,
+   "create": 7.9,
+   "copy": 9.69,
+   "opened": 11.72,
+   "save": 16.73,
+   "details": 17.09,
    "missing": 34.5,
    "paid": 51.98,
-   "open": 55.97,
-   "ready": 67.41,
-   "ask": 70.41,
-   "why": 71.59,
-   "note": 72.28,
-   "send": 73.57,
-   "asked": 76.42,
-   "requests": 78.91,
-   "refund": 80.61,
-   "confirm": 82.09,
-   "arrived": 93.01,
-   "collect": 97,
-   "sample": 98.89,
-   "check": 100.68,
-   "approve": 102.36,
-   "sent": 116.74,
-   "end": 122.75
+   "open": 55.98,
+   "ready": 67.42,
+   "ask": 70.42,
+   "why": 71.61,
+   "note": 72.3,
+   "send": 73.59,
+   "asked": 75.96,
+   "requests": 78.45,
+   "refund": 80.15,
+   "confirm": 81.64,
+   "arrived": 91.57,
+   "orders": 92.86,
+   "collect": 97.06,
+   "sample": 98.95,
+   "check": 100.74,
+   "approve": 102.43,
+   "sent": 116.86,
+   "end": 122.87
   },
   "clicks": [
    {
@@ -173,48 +174,54 @@
     "name": "confirm",
     "x": 560,
     "y": 616.1328125
+   },
+   {
+    "name": "orders",
+    "x": 270.734375,
+    "y": 34
    }
   ]
  },
  "buyer": {
   "ev": {
    "start": 0,
-   "add": 5,
-   "create": 7.89,
-   "copy": 9.67,
-   "opened": 11.66,
-   "save": 16.65,
-   "details": 17,
+   "add": 5.01,
+   "create": 7.9,
+   "copy": 9.69,
+   "opened": 11.72,
+   "save": 16.73,
+   "details": 17.09,
    "missing": 34.5,
    "paid": 51.98,
-   "open": 55.97,
-   "ready": 67.41,
-   "ask": 70.41,
-   "why": 71.59,
-   "note": 72.28,
-   "send": 73.57,
-   "asked": 76.42,
-   "requests": 78.91,
-   "refund": 80.61,
-   "confirm": 82.09,
-   "arrived": 93.01,
-   "collect": 97,
-   "sample": 98.89,
-   "check": 100.68,
-   "approve": 102.36,
-   "sent": 116.74,
-   "end": 122.75
+   "open": 55.98,
+   "ready": 67.42,
+   "ask": 70.42,
+   "why": 71.61,
+   "note": 72.3,
+   "send": 73.59,
+   "asked": 75.96,
+   "requests": 78.45,
+   "refund": 80.15,
+   "confirm": 81.64,
+   "arrived": 91.57,
+   "orders": 92.86,
+   "collect": 97.06,
+   "sample": 98.95,
+   "check": 100.74,
+   "approve": 102.43,
+   "sent": 116.86,
+   "end": 122.87
   },
   "clicks": [
    {
     "name": "save",
     "x": 195,
-    "y": 585.40625
+    "y": 625.40625
    },
    {
     "name": "ask",
     "x": 195,
-    "y": 594.25
+    "y": 634.25
    },
    {
     "name": "why",
@@ -229,12 +236,12 @@
    {
     "name": "send",
     "x": 195,
-    "y": 647.5703125
+    "y": 676
    },
    {
     "name": "collect",
     "x": 195,
-    "y": 594.25
+    "y": 634.25
    },
    {
     "name": "sample",
@@ -249,7 +256,7 @@
    {
     "name": "approve",
     "x": 195,
-    "y": 660.3515625
+    "y": 676
    }
   ]
  }

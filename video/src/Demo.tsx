@@ -33,14 +33,14 @@ type Clip = { ev: Record<string, number>; clicks: { name: string; x: number; y: 
 const clips = rec as unknown as Record<string, Clip>;
 const WIDE = { s: 1, x: 640, y: 360 }, H = clips.home.ev, A = clips.app.ev, E = clips.seller.ev;
 /** The sale is filmed on two screens with one clock, so a cut always happens on both. `who` is the screen to look at. */
-const SALE: Record<string, { parts: Part[]; who: [number, 'seller' | 'buyer' | 'both'][] }> = {
+const SALE: Record<string, { parts: Part[]; who: [number, 'seller' | 'buyer' | 'both'][]; big?: [ReactNode, string] }> = {
   sale: { parts: [{ from: E.add - 4.3, at: -0.3 }], who: [[0, 'both'], [3.4, 'seller']] },
-  save: { parts: [{ from: E.opened - 0.1, at: -0.3 }], who: [[0, 'buyer']] },
-  short: { parts: [{ from: E.details + 3.2, at: -0.3 }, { from: E.missing - 0.4, at: 4.0 }, { from: E.paid - 0.4, at: 8.9 }], who: [[0, 'buyer'], [4.6, 'both']] },
-  open: { parts: [{ from: E.open - 1.9, at: -0.3 }, { from: E.ready - 0.4, at: 2.5 }], who: [[0, 'seller'], [2.6, 'both']] },
-  ask: { parts: [{ from: E.ask - 1.4, at: -0.3 }], who: [[0, 'buyer']] },
-  refund: { parts: [{ from: E.requests - 1.2, at: -0.3 }, { from: E.arrived - 0.5, at: 4.9 }], who: [[0, 'seller'], [5.3, 'both']] },
-  collect: { parts: [{ from: E.collect - 1.3, at: -0.3 }, { from: E.sent - 0.4, at: 7.2 }], who: [[0, 'buyer']] },
+  save: { parts: [{ from: E.opened - 0.1, at: -0.3 }], who: [[0, 'buyer']], big: [<>A refund stub, saved<br />with a passkey</>, 'So nobody else can say where a refund goes.'] },
+  short: { parts: [{ from: E.details + 3.2, at: -0.3 }, { from: E.missing + 0.1, at: 4.2 }, { from: E.paid + 0.1, at: 9.2 }], who: [[0, 'buyer'], [4.4, 'both']], big: [<>Paid straight from<br />an exchange</>, 'The memo tells the seller which order it’s for.'] },
+  open: { parts: [{ from: E.open - 1.9, at: -0.3 }, { from: E.ready + 0.1, at: 2.5 }], who: [[0, 'seller'], [2.6, 'both']] },
+  ask: { parts: [{ from: E.ask - 1.4, at: -0.3 }], who: [[0, 'buyer']], big: [<>Something wrong?<br />Ask from the stub</>, 'The buyer’s passkey signs the request.'] },
+  refund: { parts: [{ from: E.requests - 1.2, at: -0.3 }, { from: E.arrived + 0.1, at: 4.9 }], who: [[0, 'seller'], [5, 'both']] },
+  collect: { parts: [{ from: E.collect - 1.3, at: -0.3 }, { from: E.sent + 0.1, at: 7.2 }], who: [[0, 'buyer'], [7.3, 'both']], big: [<>Only the buyer<br />picks the address</>, 'Their passkey approves it, on their own device.'] },
 };
 const LIVE: Record<string, { clip: string; parts: Part[]; looks: Look[] }> = {
   attack: { clip: 'home', parts: [{ from: H.nv - 3.5, at: -0.3 }], looks: [{ at: 0.9, s: 1.3, x: 430, y: 420 }, { at: 8.4, ...WIDE }] },
@@ -105,15 +105,19 @@ function Screen({ id, clip, w, h, k, x, y, on: lit }: { id: string; clip: 'selle
   );
 }
 function Sale({ id }: { id: string }) {
-  const t = useT(), { who } = SALE[id], before = SALE[ORDER[ORDER.indexOf(id) - 1]]?.who.slice(-1)[0][1] ?? 'both';
+  const t = useT(), { who, big } = SALE[id], before = SALE[ORDER[ORDER.indexOf(id) - 1]]?.who.slice(-1)[0][1] ?? 'both';
   const lit = (me: string) => who.reduce((v, [at, w]) => mix(v, w === me || w === 'both' ? 1 : 0, on(t, at - 0.25, 0.4)), before === me || before === 'both' ? 1 : 0);
   const a = lit('seller'), b = lit('buyer'), tag: CSSProperties = { fontSize: 28, fontWeight: 600, letterSpacing: -0.6, color: '#fff' };
   return (
     <AbsoluteFill style={{ background: C.act }}>
-      <div style={{ ...box(60, 22, 900), ...tag, opacity: mix(0.5, 1, a) }}>Seller, in the Refund Desk</div>
-      <div style={{ ...box(1374, 22, 486), ...tag, opacity: mix(0.5, 1, b) }}>Buyer, on their phone</div>
-      <Screen id={id} clip="seller" w={1120} h={776} k={1.107} x={60} y={70} on={a} />
-      <Screen id={id} clip="buyer" w={390} h={690} k={1.246} x={1374} y={70} on={b} />
+      <div style={{ ...box(60, 22, 900), ...tag, opacity: a }}>Seller, in the Refund Desk</div>
+      <div style={{ ...box(1401, 22, 459), ...tag, opacity: mix(0.5, 1, b) }}>Buyer, on their phone</div>
+      {big && <div style={{ position: 'absolute', left: 110, top: 330, width: 1200, color: '#fff', opacity: (1 - a) * on(t, -0.1, 0.4) }}>
+        <div style={{ ...head, fontSize: 104 }}>{big[0]}</div>
+        <div style={{ fontSize: 40, lineHeight: 1.35, marginTop: 36, color: '#dfe3ff' }}>{big[1]}</div>
+      </div>}
+      <div style={{ position: 'absolute', inset: 0, opacity: a }}><Screen id={id} clip="seller" w={1120} h={776} k={1.107} x={60} y={70} on={1} /></div>
+      <Screen id={id} clip="buyer" w={390} h={730} k={1.177} x={1401} y={70} on={b} />
       <div style={{ ...box(60, 1036, 1800), textAlign: 'right', fontSize: 22, color: '#c3caff' }}>Recorded on backstub.pages.dev with test money. Waiting times are cut.</div>
     </AbsoluteFill>
   );
