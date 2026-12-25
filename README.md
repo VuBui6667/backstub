@@ -234,7 +234,7 @@ The wallet there is a stand-in that speaks the Varial extension's messages. The 
   account can read them through the site, but they aren't encrypted, so whoever runs the server could.
   The stubs themselves are on Stellar.
 - **A payment link shows the seller's address, not a name anyone has checked.** The buyer has to trust whoever sent the link.
-- **No real wallet extension has been tried with the Refund Desk yet**, only the stand-in from the tests.
+- **The Refund Desk has been through one full order with the real Varial extension**, by hand on testnet: a payment, a stub, a refund and collecting it. The automated tests use a stand-in.
 - **Clearing the browser at the wrong moment can lose a refund.** For the few seconds it
   spends in the one-time account, only that browser has the key. The payment is already
   signed by then, and the relay keeps trying to send it for days. If the exchange's account stops taking USDC in
