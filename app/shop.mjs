@@ -44,25 +44,40 @@ async function settle(hash) {
   }
   throw new Say('Stellar is taking too long to answer. Try again in a moment.', 504);
 }
+// Right after a transaction, Stellar's servers can still give out the old sequence
+// number. So remember the last one that was used.
+const used = new Map();
+async function next(k) {
+  const a = await rpc.getAccount(k), mine = used.get(k);
+  return mine > BigInt(a.sequenceNumber()) ? new S.Account(k, String(mine)) : a;
+}
+class Busy extends Say {}
 async function push(tx) {
   const sent = await rpc.sendTransaction(tx);
   if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
     console.error('send', sent.status, JSON.stringify(sent.errorResult?.result ?? null)?.slice(0, 300));
-    throw new Say('Stellar is busy. Try again.', 503);
+    used.delete(tx.source);
+    throw new Busy('Stellar is busy. Try again.', 503);
   }
-  return { hash: sent.hash, result: await settle(sent.hash) };
+  if (tx.source) used.set(tx.source, BigInt(tx.sequence));
+  try { return { hash: sent.hash, result: await settle(sent.hash) }; }
+  catch (e) { used.delete(tx.source); throw e; }
 }
-const send = (from, ops, { soroban, signers = [] } = {}) => inLine(from.publicKey(), async () => {
-  const b = new S.TransactionBuilder(await rpc.getAccount(from.publicKey()), { fee: soroban ? '100000' : '10000', networkPassphrase: NET }).setTimeout(EXPIRES);
-  ops.forEach(o => b.addOperation(o));
-  let tx = b.build();
-  if (soroban) {
-    const sim = await rpc.simulateTransaction(tx);
-    if (sim.error) throw refused(sim.error);
-    tx = S.rpc.assembleTransaction(tx, sim).build();
+const send = (from, ops, { soroban } = {}) => inLine(from.publicKey(), async () => {
+  for (let n = 1; ; n++) {
+    const b = new S.TransactionBuilder(await next(from.publicKey()), { fee: soroban ? '100000' : '10000', networkPassphrase: NET }).setTimeout(EXPIRES);
+    ops.forEach(o => b.addOperation(o));
+    let tx = b.build();
+    if (soroban) {
+      const sim = await rpc.simulateTransaction(tx);
+      if (sim.error) throw refused(sim.error);
+      tx = S.rpc.assembleTransaction(tx, sim).build();
+    }
+    tx.sign(from);
+    // Busy means it was never accepted, so sending a new one can't do it twice.
+    try { return await push(tx); } catch (e) { if (!(e instanceof Busy) || n === 3) throw e; }
+    await sleep(1500 * n);
   }
-  tx.sign(from, ...signers);
-  return push(tx);
 });
 async function simulate(op) {
   const tx = new S.TransactionBuilder(new S.Account(relay.publicKey(), '0'), { fee: '100', networkPassphrase: NET }).setTimeout(60).addOperation(op).build();
@@ -210,7 +225,7 @@ const api = {
   // holds its key; the relay only pays for it.
   async hop({ account: a }) {
     const h = account(a);
-    const tx = new S.TransactionBuilder(await rpc.getAccount(relay.publicKey()), { fee: '10000', networkPassphrase: NET }).setTimeout(60);
+    const tx = new S.TransactionBuilder(await next(relay.publicKey()), { fee: '10000', networkPassphrase: NET }).setTimeout(60);
     hopOps(h).forEach(o => tx.addOperation(o));
     return { xdr: tx.build().toXDR() };
   },

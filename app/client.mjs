@@ -220,7 +220,7 @@ const live = {
       const mine = tx.operations.map(o => o.type + (o.source ? '*' : ''));
       if (tx.source !== c.relay || mine.join() !== 'beginSponsoringFutureReserves,createAccount,changeTrust*,endSponsoringFutureReserves*') throw new Error('The shop sent something unexpected. Nothing was signed.');
       tx.sign(hop);
-      try { await post('openHop', { id: stub, account: to, xdr: tx.toXDR() }); break; } catch (e) { if (await acct(to)) break; if (n === 3) throw e; }
+      try { await post('openHop', { id: stub, account: to, xdr: tx.toXDR() }); break; } catch (e) { if (await acct(to)) break; if (n === 5) throw e; }
     }
     let there;
     for (let i = 0; !there && i < 20; i++) { if (i) await new Promise(r => setTimeout(r, 700)); there = await acct(to); }

@@ -98,6 +98,7 @@ try {
     let cut = true;
     await p.route('**/api/forward', r => cut ? r.abort() : r.continue());
     await p.route('**/api/collect', async r => {
+      if (!cut) return r.continue();
       const { next, close, ...body } = r.request().postDataJSON();
       await fetch(url + 'api/collect', { method: 'POST', body: JSON.stringify(body) });
       await r.abort();
