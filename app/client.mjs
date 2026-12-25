@@ -118,8 +118,9 @@ const live = {
   },
 
   /** Asks Stellar what is on the stub. A refund may have come in from anywhere. */
-  async look(id = cur) {
-    const s = await readStub(id), page = read(STUBS, {})[id]?.page, cents = n => Number(n / 100000n);
+  async look(id = cur, s) {
+    s ??= await readStub(id);
+    const page = read(STUBS, {})[id]?.page, cents = n => Number(n / 100000n);
     const at = { pass: 1, ref: cents(s.refunded), got: cents(s.collected), two: s.keys.length > 1 ? 1 : 0 };
     if (!page) {
       return { ...at, linked: 1, go: 1, log: [['Opened from a stub link', 0, ''], ...at.ref ? [[`Refunded ${(at.ref / 100).toFixed(2)} to the stub`, 0, '']] : []], done: [(at.got / 100).toFixed(2)] };
@@ -129,7 +130,10 @@ const live = {
     const log = [...page.log];
     if (at.ref > page.ref) { at.go = at.came = 1; log.push([`Refunded ${((at.ref - page.ref) / 100).toFixed(2)} to the stub`, 0, '']); }
     if (at.ref < page.ref) log.push(['The shop took it back after 90 days', 0, '']);
-    if (at.got > page.got) { at.done = [((at.got - page.got) / 100).toFixed(2)]; log.push([`Buyer collected ${at.done[0]}`, 0, '']); }
+    if (at.got > page.got) { 
+      const t = read(STUBS, {})[id].trip, way = t?.sent?.[0] ?? (t?.hash && { ...t, memo: '' });
+      at.done = [((at.got - page.got) / 100).toFixed(2), ...way ? [way.addr.slice(0, 6) + '…' + way.addr.slice(-6), way.memo, way.hash] : []];
+      log.push([`Buyer collected ${at.done[0]}`, 0, '']); }
     return { ...at, log };
   },
 
@@ -195,7 +199,7 @@ const live = {
   refund: (cents, had) => post('refund', { id: cur, amount: String(BigInt(cents) * 100000n), had: String(BigInt(had) * 100000n) }),
   attack: kind => post('attack', { id: cur, kind }),
 
-  /** Checks the destination before anyone is asked to approve anything. */
+  /** Checks the destination before anyone is asked to approve anything, and says what is on the stub now. */
   async check(addr, memo) {
     if (StrKey.isValidContract(addr)) {
       // A smart wallet. The stub can pay it straight away, as long as it's there.
@@ -203,8 +207,7 @@ const live = {
       const r = await chain.getLedgerEntries(new Contract(addr).getFootprint()).catch(() => { throw new Error('Can’t reach Stellar. Check your connection.'); });
       if (!r.entries.length) throw new Error('No smart wallet exists at that address yet.');
       await config();
-      live.now = await readStub(cur);
-      return;
+      return live.look(cur, live.now = await readStub(cur));
     }
     if (!StrKey.isValidEd25519PublicKey(addr)) throw new Error('That address has a typo. Copy it again.');
     if (enc.encode(memo).length > 28) throw new Error('That memo is too long. Stellar allows 28 characters.');
@@ -213,11 +216,14 @@ const live = {
     if (usdc(a) === undefined) throw new Error('That account can’t receive USDC yet. Add USDC in the wallet first.');
     // Accounts that share one address between customers can say so (SEP-29).
     if (!memo && a.data?.['config.memo_required'] === 'MQ==') throw new Error('That’s an exchange address. It needs a memo, or the money gets lost. Pick “Exchange account”.');
-    await config();
+    const c = await config();
     live.now = await readStub(cur);
+    if (memo && live.now.refunded > live.now.collected) openEarly(cur, c);
+    return live.look(cur, live.now);
   },
 
-  async collect({ addr, memo }, say) {
+  /** `cents` is what the page says is being sent. Anything else isn't signed. */
+  async collect({ addr, memo, cents }, say) {
     const { trip } = load(), stub = cur, c = await config();
     const s = live.now ?? await readStub(stub);
     live.now = null;
@@ -225,8 +231,10 @@ const live = {
     // Nothing left, but we did try: the money went out and only the answer got lost.
     if (left === 0n && trip && paidOut(trip, s)) return trip.key ? live.finish(trip, { addr, memo }, c, say) : { hash: trip.hash, addr: trip.addr, memo: '' };
     if (left === 0n) throw new Error('There’s nothing left on this stub.');
+    if (left / 100000n !== BigInt(cents)) throw new Error('The amount on this stub has changed. Go back and review it again.');
 
-    const hop = memo ? Keypair.random() : null, to = hop?.publicKey() ?? addr;
+    if (early?.stub !== stub) early = null;
+    const hop = memo ? early?.hop ?? Keypair.random() : null, to = hop?.publicKey() ?? addr;
     const ask = await message('backstub:collect:v1', s, stub, big(left, 16), enc.encode(to));
     say('Approve on your device.');
     const sig = await approve(ask, s);
@@ -239,24 +247,15 @@ const live = {
       return { hash, addr, memo: '' };
     }
     say('Preparing the transfer…');
-    // The shop's sequence number may move on while we sign, so allow a few tries.
-    for (let n = 1; ; n++) {
-      const tx = TransactionBuilder.fromXDR((await post('hop', { account: to })).xdr, NET);
-      const mine = tx.operations.map(o => o.type + (o.source ? '*' : ''));
-      if (tx.source !== c.relay || mine.join() !== 'beginSponsoringFutureReserves,createAccount,changeTrust*,endSponsoringFutureReserves*') throw new Error('The shop sent something unexpected. Nothing was signed.');
-      tx.sign(hop);
-      try { await post('openHop', { id: stub, account: to, xdr: tx.toXDR(), sig }); break; } catch (e) { if (await acct(to)) break; if (n === 5) throw e; }
-    }
-    let there;
-    for (let i = 0; !there && i < 20; i++) { if (i) await new Promise(r => setTimeout(r, 700)); there = await acct(to); }
-    if (!there) throw new Error('Stellar didn’t answer. Try again.');
+    const there = await early?.there ?? await openHop(stub, hop, c, sig);
+    early = null;
     // Signed before the stub pays out. It fits this address, memo and amount only,
     // and never expires, so whoever submits it can finish the trip but not change it.
     // Closing the account is a second transaction: money sent here by a stranger
     // can hold up the closing, but not the payment.
     const t = { ...onward(hop, there, { addr, memo, amount: left }, c), stub, base: String(s.collected), amount: String(left) };
     saveTrip(t); save({ trip: t });
-    say('Sending it with your memo…');
+    say('Two payments on Stellar, about 10 seconds…');
     try {
       const { hash } = await post('collect', { id: stub, to, amount: String(left), sig, next: t.xdr, close: t.close });
       return arrived(t, { hash, addr, memo });
@@ -286,6 +285,33 @@ const live = {
   },
 };
 
+// The one-time account takes a few seconds to open, so it starts when the buyer
+// asks to review. If that doesn't work, it opens after they approve.
+let early = null;
+function openEarly(stub, c) {
+  if (early?.stub === stub) return;
+  const hop = Keypair.random();
+  early = { stub, hop, there: openHop(stub, hop, c).catch(() => null) };
+}
+async function openHop(id, hop, c, sig) {
+  const to = hop.publicKey();
+  // The shop's sequence number may move on while we sign, so allow a few tries.
+  for (let n = 1; ; n++) {
+    const tx = TransactionBuilder.fromXDR((await post('hop', { account: to })).xdr, NET);
+    const whose = { [c.relay]: 'relay', [to]: 'mine' }, all = tx.operations.map(o => whose[o.source] + ' ' + o.type);
+    if (all.join() !== 'relay beginSponsoringFutureReserves,relay createAccount,mine changeTrust,mine endSponsoringFutureReserves') throw new Error('The shop sent something unexpected. Nothing was signed.');
+    tx.sign(hop);
+    try {
+      const { ledger } = await post('openHop', { id, account: to, xdr: tx.toXDR(), sig });
+      // A new account's sequence number starts at its ledger, shifted by 32 bits.
+      return { id: to, sequence: String(BigInt(ledger) << 32n) };
+    } catch (e) {
+      const there = await acct(to);
+      if (there) return there;
+      if (!sig || n === 5) throw e;
+    }
+  }
+}
 const paidOut = (t, s) => s.collected >= BigInt(t.base) + BigInt(t.amount);
 const units = a => BigInt((usdc(a) ?? '0').replace('.', ''));
 async function landed(hash) {

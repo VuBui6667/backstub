@@ -27,6 +27,18 @@ Payment services such as BitPay ask the buyer for an address by email, some with
 The buyer then has to trust that nobody else is in that account, and that nobody at the shop or
 the service changes the address. A stub has no address to change.
 
+### Why not just ask for an address?
+
+| Instead of a stub | What goes wrong |
+|---|---|
+| Email the buyer when a refund comes up, as [CoinGate](https://coingate.com/blog/post/how-crypto-refunds-work) does | Whoever is in the inbox, or in the shop's back office, can answer or change the address. |
+| Ask for a refund address at checkout, as in Circle's [Refund Protocol](https://www.circle.com/blog/refund-protocol-non-custodial-dispute-resolution-for-stablecoin-payments) | Circle says this "may be more difficult than it seems", because the customer may not have a wallet of their own. A passkey needs neither a wallet nor an address. |
+| Send the refund to a passkey wallet, as the [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/embedded-wallets) can | Those wallets "cannot send directly to exchanges". A stub can, with the memo. |
+| Use Stellar's claimable balances | They need the buyer's account up front, and an exchange customer doesn't have one. |
+
+A stub costs the buyer one extra tap at checkout, for a refund most will never need. So a
+shop would offer it to people who pay from an exchange, not to everyone.
+
 ## How it works
 
 | 1. The buyer saves a stub at checkout | 2. The shop refunds the stub |
@@ -151,12 +163,13 @@ cd app && npm run test:browser  # whole journeys in Chromium, on testnet
 
 The browser tests need Playwright. They cover the normal path, a connection lost while
 the money is moving, a buyer who gives up half way, a stranger who tries to jam the
-transfer, a refund made on another computer, two stubs in two tabs, and a lost first device.
+transfer, a refund made on another computer, two stubs in two tabs, refunds that arrive while the
+buyer is collecting, and a lost first device.
 
 ## Limits
 
-- **Not audited, and testnet only.** It has not been tried with a real exchange, or with
-  passkeys on physical devices. The tests use Chromium's virtual ones.
+- **Not audited, and testnet only.** It has not been tried with a real exchange.
+  One physical phone has been through the whole journey. The tests use Chromium's virtual passkeys.
 - **The page has to be honest.** A passkey prompt doesn't show the destination, so whoever
   controls the page could show one address and ask for a signature on another. For real use
   the page belongs on Backstub's domain, not on each shop's.

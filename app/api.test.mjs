@@ -40,7 +40,7 @@ test('the relay only opens the one-time account it was asked for', async () => {
   const h = S.Keypair.random();
   const { xdr } = await post('hop', { account: h.publicKey() });
   const good = S.TransactionBuilder.fromXDR(xdr, NET);
-  const evil = new S.TransactionBuilder(new S.Account(conf.relay, String(BigInt(good.sequence) - 1n)), { fee: '10000', networkPassphrase: NET }).setTimeout(60)
+  const evil = new S.TransactionBuilder(new S.Account(good.source, String(BigInt(good.sequence) - 1n)), { fee: '10000', networkPassphrase: NET }).setTimeout(60)
     .addOperation(S.Operation.payment({ destination: h.publicKey(), asset: S.Asset.native(), amount: '5000' })).build();
   assert.equal((await post('openHop', { account: h.publicKey(), xdr: evil.toXDR() })).status, 400);
   assert.equal((await post('openHop', { account: S.Keypair.random().publicKey(), xdr })).status, 400);
@@ -90,10 +90,12 @@ test('a refund based on an old total is refused', async () => {
   assert.equal((await post('refund', { id, amount: '50000000', had: '0' })).contract, '#13');
 });
 test('a stranger can’t use up the buyer’s one-time accounts', async () => {
-  const h = S.Keypair.random().publicKey(), { xdr } = await post('hop', { account: h });
-  assert.equal((await post('openHop', { id, account: h, xdr })).status, 400);
+  const ask = async sig => { const h = S.Keypair.random(), { xdr } = await post('hop', { account: h.publicKey() }), t = S.TransactionBuilder.fromXDR(xdr, S.Networks.TESTNET); t.sign(h); return post('openHop', { id, account: h.publicKey(), xdr: t.toXDR(), sig }); };
+  // Three may open before anyone approves. After that it takes the buyer's passkey.
+  for (let i = 0; i < 3; i++) assert.ok((await ask()).ledger);
+  assert.equal((await ask()).status, 429);
   const client = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: 'x' })).toString('hex');
-  assert.equal((await post('openHop', { id, account: h, xdr, sig: { auth: '00', client, sig: '11'.repeat(64), key: 0 } })).status, 422);
+  assert.equal((await ask({ auth: '00', client, sig: '11'.repeat(64), key: 0 })).status, 422);
 });
 test('all three attacks are refused by the contract', async () => {
   const got = await Promise.all(['nv', 'em', 'hi'].map(kind => post('attack', { id, kind })));

@@ -32,5 +32,5 @@ jobs:
           node-version: 22
       - run: npm ci && npm install --no-save playwright && npx playwright install --with-deps chromium && npm run build
         working-directory: app
-      - run: BACKSTUB_SEED=$(openssl rand -hex 32) node e2e.mjs exchange
+      - run: BACKSTUB_SEED=$(openssl rand -hex 32) sh -c 'node e2e.mjs exchange && node e2e.mjs late'
         working-directory: app

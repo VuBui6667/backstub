@@ -8,7 +8,7 @@
     "start": "npm run build && node server.mjs",
     "deploy": "npm run build && wrangler deploy --cwd worker && wrangler pages deploy --cwd pages --project-name backstub --branch main",
     "test": "node --test api.test.mjs",
-    "test:browser": "npm run build && node e2e.mjs exchange && node e2e.mjs retry && node e2e.mjs rescue && node e2e.mjs dust && node e2e.mjs apart && node e2e.mjs spare",
+    "test:browser": "npm run build && node e2e.mjs exchange && node e2e.mjs retry && node e2e.mjs rescue && node e2e.mjs dust && node e2e.mjs apart && node e2e.mjs late && node e2e.mjs spare",
     "launch": "npm run build && node launch.mjs"
   },
   "dependencies": {

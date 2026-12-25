@@ -1528,9 +1528,11 @@ blockquote a {
       if (W) {
         const z = S;
         S.busy = 'check';
-        W.then((l) => l.check(S.addr.trim(), S.to == 'ex' ? S.memo.trim() : '')).then(() => {
+        W.then((l) => l.check(S.addr.trim(), S.to == 'ex' ? S.memo.trim() : '')).then((d) => {
           z.busy = '';
-          z.sheet = 'claim';
+          // A refund may have come in since this page last looked.
+          if (d.ref != z.ref || d.got != z.got) Object.assign(z, d);
+          if (S === z && step() == 3) z.sheet = 'claim';
           draw();
           document.querySelector('.sheet .b')?.focus({ preventScroll: true });
         }, fail(z));
@@ -1576,7 +1578,7 @@ blockquote a {
             ? await l.open(say)
             : w == 'spare'
               ? await l.spare(say)
-              : await l.collect({ addr: S.addr.trim(), memo: S.to == 'ex' ? S.memo.trim() : '' }, say);
+              : await l.collect({ addr: S.addr.trim(), memo: S.to == 'ex' ? S.memo.trim() : '', cents: c }, say);
       S.say = '';
       S.ok = 2;
       draw();
@@ -1735,7 +1737,7 @@ blockquote a {
         () => {},
       );
     };
-    setInterval(() => step() == 1 && peek(), 8000);
+    setInterval(() => step() % 2 && peek(), 8000);
     addEventListener('focus', peek);
     document.addEventListener('visibilitychange', peek);
   } else start();

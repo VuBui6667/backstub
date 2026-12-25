@@ -4,6 +4,7 @@
 //   node e2e.mjs rescue     same, but the buyer gives up; the next visit finishes it
 //   node e2e.mjs dust      a stranger sends money to the one-time account to jam it
 //   node e2e.mjs apart     the shop refunds from its own computer; two stubs in two tabs
+//   node e2e.mjs late      more refunds come in while the buyer is collecting
 //   node e2e.mjs spare      phone-sized; the first device is lost for good
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -81,6 +82,22 @@ try {
     await tap('[data-to=wa]'); await p.fill('#addr', exchange); await tap('[data-a=claim]');
     await p.locator('.err', { hasText: 'needs a memo' }).waitFor({ timeout: 20000 }); say('exchange address without a memo refused');
     await tap('[data-to=ex]'); await me.collect(); await h1('has her money'); say('OK');
+    await b.close(); server?.close(); server?.closeAllConnections(); process.exit(bad.length ? 1 : 0);
+  }
+  if (mode === 'late') {
+    const id = new URL(p.url()).searchParams.get('stub');
+    const more = (amount, had) => fetch(url + 'api/refund', { method: 'POST', body: JSON.stringify({ id, amount, had }) }).then(r => r.json()).then(r => { if (!r.hash) throw new Error('no refund'); });
+    await p.fill('#amt', '30'); await tap('[data-a=refund]'); await h1('steal'); await tap('[data-a=go]');
+    await tap('[data-to=wa]'); await tap('[data-a=fill]'); await p.waitForFunction(() => document.getElementById('addr').value.length == 56);
+    let sent; p.on('request', r => { if (r.url().endsWith('/api/collect')) sent = r.postDataJSON().amount; });
+    await more('300000000', '300000000');
+    await tap('[data-a=claim]'); await p.locator('.sheet').waitFor({ timeout: 30000 });
+    const asks = await p.locator('.sheet h3').innerText(); if (!asks.includes('60.00')) throw new Error('the page asks to approve an old amount: ' + asks);
+    // One more comes in while the buyer reads. They approve what they see, and the rest waits.
+    await more('600000000', '600000000');
+    await tap('[data-a=yes]'); await h1('has her money'); if (sent !== '600000000') throw new Error('signed another amount: ' + sent);
+    say('signed exactly what the page showed');
+    await p.reload(); await h1('A refund is waiting'); await p.waitForFunction(() => document.getElementById('am').textContent === '60.00', null, { timeout: 9000 }); say('the rest is still there', 'OK');
     await b.close(); server?.close(); server?.closeAllConnections(); process.exit(bad.length ? 1 : 0);
   }
   await tap('[data-a=refund]'); await h1('steal'); say('refunded');
