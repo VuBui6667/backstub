@@ -8,7 +8,7 @@ const FPS = 30, LEAD = 8;
 type Cue = { text: string; start: number; end: number; words: [string, number][] };
 const V = voice as unknown as Record<string, { seconds: number; cues: Cue[] }>;
 const C = { bg: '#e8e5df', card: '#f8f6f3', soft: '#dcd8d0', ink: '#121211', mute: '#5d5a54', line: '#cbc5ba', act: '#2138e6', lamp: '#e8743a', bad: '#a8201a', ok: '#176238' };
-const ORDER = ['hook', 'stat', 'pay', 'save', 'refund', 'attack', 'collect', 'proof', 'how', 'who', 'outro'];
+const ORDER = ['hook', 'stat', 'pay', 'save', 'refund', 'attack', 'collect', 'proof', 'link', 'how', 'who', 'outro'];
 /** Seconds each scene stays after its last word. */
 const TAIL: Record<string, number> = { collect: 2.2, proof: 1.4, outro: 3.2, how: 0.9 };
 const len = (id: string) => LEAD + Math.ceil((V[id].seconds + (TAIL[id] ?? 0.35)) * FPS);
@@ -144,18 +144,17 @@ function Hook() {
 }
 
 function Stat() {
-  const t = useT(), c = V.stat.cues.map((x) => x.start), k = on(t, c[1] + 1.4, 1.1), q = on(t, c[2] - 0.35, 0.5);
+  const t = useT(), c = V.stat.cues.map((x) => x.start), k = on(t, c[0] + 1.4, 1.1), q = on(t, c[1] - 0.35, 0.5);
   return (
     <Card>
-      <div style={{ ...box(144, 400, 1632), ...head, fontSize: 150, letterSpacing: -7, opacity: on(t, -0.2, 0.25) * (1 - on(t, c[1] - 0.05, 0.25)) }}>This isn’t rare.</div>
       <div style={{ position: 'absolute', inset: 0, opacity: 1 - q }}>
-        <div style={{ ...box(144, 120, 1000), fontSize: 330, fontWeight: 650, letterSpacing: -22, lineHeight: 0.95, color: C.act, opacity: on(t, c[1] + 0.2, 0.3) }}>{Math.round(70 * k)}%</div>
-        <div style={{ ...box(144, 478, 1500), fontSize: 54, fontWeight: 550, letterSpacing: -1.8, lineHeight: 1.18, ...show(t, c[1] + 1.4) }}>of stablecoin checkout payments to Orbital’s merchants<br />came straight from an exchange account.</div>
-        <div style={{ ...box(144, 668, 1632, 92), borderRadius: 14, background: C.soft, overflow: 'hidden', opacity: on(t, c[1] + 0.2, 0.3) }}><div style={{ width: `${70 * k}%`, height: '100%', background: C.act }} /></div>
-        <div style={{ ...box(144, 790, 1632), fontSize: 27, color: C.mute, opacity: on(t, c[1] + 0.8) }}>Orbital, August to October 2026. “Around 70%” in its own words.</div>
+        <div style={{ ...box(144, 120, 1000), fontSize: 330, fontWeight: 650, letterSpacing: -22, lineHeight: 0.95, color: C.act, opacity: on(t, c[0], 0.3) }}>{Math.round(70 * k)}%</div>
+        <div style={{ ...box(144, 478, 1500), fontSize: 54, fontWeight: 550, letterSpacing: -1.8, lineHeight: 1.18, ...show(t, c[0] + 1.4) }}>of stablecoin checkout payments to Orbital’s merchants<br />came straight from an exchange account.</div>
+        <div style={{ ...box(144, 668, 1632, 92), borderRadius: 14, background: C.soft, overflow: 'hidden', opacity: on(t, c[0], 0.3) }}><div style={{ width: `${70 * k}%`, height: '100%', background: C.act }} /></div>
+        <div style={{ ...box(144, 790, 1632), fontSize: 27, color: C.mute, opacity: on(t, c[0] + 0.8) }}>Orbital, August to October 2026. “Around 70%” in its own words.</div>
       </div>
       <div style={{ position: 'absolute', inset: 0, opacity: q }}>
-        <div style={{ ...box(144, 210, 1640), fontSize: 84, fontWeight: 600, letterSpacing: -3.2, lineHeight: 1.3 }}>“If your customer paid from an exchange or omnibus wallet, <span style={{ backgroundImage: `linear-gradient(${C.lamp}55,${C.lamp}55)`, backgroundSize: `${100 * on(t, c[2] + 1.6, 1.1)}% 100%`, backgroundRepeat: 'no-repeat', boxDecorationBreak: 'clone' }}>they might not be able to recover refunded funds.</span>”</div>
+        <div style={{ ...box(144, 210, 1640), fontSize: 84, fontWeight: 600, letterSpacing: -3.2, lineHeight: 1.3 }}>“If your customer paid from an exchange or omnibus wallet, <span style={{ backgroundImage: `linear-gradient(${C.lamp}55,${C.lamp}55)`, backgroundSize: `${100 * on(t, c[1] + 1.6, 1.1)}% 100%`, backgroundRepeat: 'no-repeat', boxDecorationBreak: 'clone' }}>they might not be able to recover refunded funds.</span>”</div>
         <div style={{ ...box(144, 720, 1632), fontSize: 32, color: C.mute }}>Stripe’s documentation on stablecoin payments</div>
       </div>
     </Card>
@@ -179,6 +178,33 @@ function Proof() {
         })}
       </div>
       <div style={{ ...box(144, 862, 1632), fontFamily: mono, fontSize: 25, color: C.mute, ...show(t, 0.6) }}>Transaction {pay.transaction_hash}</div>
+    </Card>
+  );
+}
+
+function Link() {
+  const t = useT(), c = V.link.cues.map((x) => x.start), hers = 'GDMAYA7Q…4KXW2R', his = 'GTHIEF9P…8ZLQ3M';
+  const typed = (s: string, at: number) => s.slice(0, Math.round(s.length * interpolate(t, [at, at + 0.9], [0, 1], clamp)));
+  const bad = on(t, c[1] + 0.5, 0.3), locked = on(t, c[2] + 0.9, 0.35);
+  const card = (x: number): CSSProperties => ({ ...box(x, 340, 780, 410), boxSizing: 'border-box', borderRadius: 28, padding: '44px 48px' });
+  const title: CSSProperties = { fontSize: 46, fontWeight: 600, letterSpacing: -1.6 }, note: CSSProperties = { fontSize: 32, lineHeight: 1.35, marginTop: 30 };
+  return (
+    <Card>
+      <div style={{ ...box(144, 130, 1632), ...head, ...show(t, 0) }}>Why not just send a link?</div>
+      <div style={{ ...card(144), background: C.card, ...show(t, c[0] + 0.5) }}>
+        <div style={title}>A link asks for an address</div>
+        <div style={{ fontSize: 28, color: C.mute, margin: '44px 0 12px' }}>Refund address</div>
+        <div style={{ height: 96, borderRadius: 16, background: '#fff', border: `3px solid ${bad > 0.5 ? C.bad : C.line}`, display: 'flex', alignItems: 'center', padding: '0 28px', fontFamily: mono, fontSize: 38, color: bad > 0.5 ? C.bad : C.ink }}>{t < c[1] + 0.5 ? typed(hers, c[0] + 1.9) : typed(his, c[1] + 0.6)}</div>
+        <div style={{ ...note, color: C.bad, opacity: on(t, c[1] + 1.2) }}>Whoever gets the link can fill it in.</div>
+      </div>
+      <div style={{ ...card(996), background: C.act, color: '#fff', ...show(t, c[2] - 0.1) }}>
+        <div style={title}>A stub already has a lock</div>
+        <div style={{ height: 96, marginTop: 88, borderRadius: 16, background: '#ffffff22', display: 'flex', alignItems: 'center', gap: 22, padding: '0 28px', fontSize: 38, fontWeight: 550 }}>
+          <svg width={48} height={48} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9.500" rx="2.500" fill="#fff" fillOpacity={0.25 * locked} /><path d="M8 11V8a4 4 0 0 1 8 0v3" style={{ translate: `0 ${mix(-2.6, 0, locked)}px` }} /></svg>
+          The buyer’s passkey
+        </div>
+        <div style={{ ...note, opacity: on(t, c[2] + 1.5) }}>Set when they paid, so nobody else can pick the address.</div>
+      </div>
     </Card>
   );
 }
@@ -231,7 +257,7 @@ function Outro() {
   );
 }
 
-const DRAWN: Record<string, () => ReactNode> = { hook: Hook, stat: Stat, proof: Proof, how: How, who: Who, outro: Outro };
+const DRAWN: Record<string, () => ReactNode> = { hook: Hook, stat: Stat, proof: Proof, link: Link, how: How, who: Who, outro: Outro };
 export function Demo() {
   let at = 0;
   return (

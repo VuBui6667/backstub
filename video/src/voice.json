@@ -216,150 +216,131 @@
   ]
  },
  "stat": {
-  "seconds": 12.024,
+  "seconds": 10.8,
   "cues": [
    {
-    "text": "This isn't rare.",
-    "start": 0.096,
-    "end": 0.938,
-    "words": [
-     [
-      "This",
-      0.1
-     ],
-     [
-      "isn't",
-      0.3
-     ],
-     [
-      "rare",
-      0.55
-     ]
-    ]
-   },
-   {
     "text": "At the payment company Orbital, about seventy percent of stablecoin checkouts came straight from exchanges.",
-    "start": 1.31,
-    "end": 7.332,
+    "start": 0.096,
+    "end": 6.034,
     "words": [
      [
       "At",
-      1.31
+      0.1
      ],
      [
       "the",
-      1.44
+      0.22
      ],
      [
       "payment",
-      1.53
+      0.3
      ],
      [
       "company",
-      1.9
+      0.69
      ],
      [
       "Orbital",
-      2.28
+      1.05
      ],
      [
       "about",
-      3.14
+      1.85
      ],
      [
       "seventy",
-      3.38
+      2.09
      ],
      [
       "percent",
-      3.74
+      2.46
      ],
      [
       "of",
-      4.25
+      2.99
      ],
      [
       "stablecoin",
-      4.46
+      3.19
      ],
      [
       "checkouts",
-      5.16
+      3.87
      ],
      [
       "came",
-      5.75
+      4.44
      ],
      [
       "straight",
-      6.01
+      4.71
      ],
      [
       "from",
-      6.39
+      5.1
      ],
      [
       "exchanges",
-      6.55
+      5.23
      ]
     ]
    },
    {
     "text": "And Stripe warns shops that these buyers might not get refunded money back.",
-    "start": 7.716,
-    "end": 11.671,
+    "start": 6.418,
+    "end": 10.457,
     "words": [
      [
       "And",
-      7.72
+      6.42
      ],
      [
       "Stripe",
-      7.96
+      6.65
      ],
      [
       "warns",
-      8.37
+      7.06
      ],
      [
       "shops",
-      8.61
+      7.36
      ],
      [
       "that",
-      8.99
+      7.74
      ],
      [
       "these",
-      9.11
+      7.88
      ],
      [
       "buyers",
-      9.34
+      8.1
      ],
      [
       "might",
-      9.8
+      8.56
      ],
      [
       "not",
-      10.12
+      8.86
      ],
      [
       "get",
-      10.42
+      9.22
      ],
      [
       "refunded",
-      10.58
+      9.38
      ],
      [
       "money",
-      11.02
+      9.82
      ],
      [
       "back",
-      11.27
+      10.07
      ]
     ]
    }
@@ -1123,6 +1104,164 @@
      [
       "me",
       6.18
+     ]
+    ]
+   }
+  ]
+ },
+ "link": {
+  "seconds": 9.408,
+  "cues": [
+   {
+    "text": "So why not just send me a link, to type an address into?",
+    "start": 0.084,
+    "end": 3.317,
+    "words": [
+     [
+      "So",
+      0.08
+     ],
+     [
+      "why",
+      0.49
+     ],
+     [
+      "not",
+      0.69
+     ],
+     [
+      "just",
+      0.87
+     ],
+     [
+      "send",
+      1.03
+     ],
+     [
+      "me",
+      1.19
+     ],
+     [
+      "a",
+      1.29
+     ],
+     [
+      "link",
+      1.36
+     ],
+     [
+      "to",
+      1.92
+     ],
+     [
+      "type",
+      2.02
+     ],
+     [
+      "an",
+      2.3
+     ],
+     [
+      "address",
+      2.48
+     ],
+     [
+      "into",
+      2.88
+     ]
+    ]
+   },
+   {
+    "text": "Because whoever gets that link can type in their own.",
+    "start": 3.666,
+    "end": 6.082,
+    "words": [
+     [
+      "Because",
+      3.67
+     ],
+     [
+      "whoever",
+      4.05
+     ],
+     [
+      "gets",
+      4.45
+     ],
+     [
+      "that",
+      4.7
+     ],
+     [
+      "link",
+      4.9
+     ],
+     [
+      "can",
+      5.11
+     ],
+     [
+      "type",
+      5.28
+     ],
+     [
+      "in",
+      5.54
+     ],
+     [
+      "their",
+      5.6
+     ],
+     [
+      "own",
+      5.75
+     ]
+    ]
+   },
+   {
+    "text": "My stub was locked to my passkey when I paid.",
+    "start": 6.442,
+    "end": 9.087,
+    "words": [
+     [
+      "My",
+      6.44
+     ],
+     [
+      "stub",
+      6.57
+     ],
+     [
+      "was",
+      6.92
+     ],
+     [
+      "locked",
+      7.1
+     ],
+     [
+      "to",
+      7.5
+     ],
+     [
+      "my",
+      7.57
+     ],
+     [
+      "passkey",
+      7.72
+     ],
+     [
+      "when",
+      8.38
+     ],
+     [
+      "I",
+      8.51
+     ],
+     [
+      "paid",
+      8.62
      ]
     ]
    }

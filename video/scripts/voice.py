@@ -1,5 +1,7 @@
-"""Speaks scenes.json with a Microsoft Edge voice: public/vo/<scene>.wav, and when each sentence starts and ends."""
-import asyncio, json, os, re, subprocess
+"""Speaks scenes.json with a Microsoft Edge voice: public/vo/<scene>.wav, and when each sentence starts and ends.
+
+Name scenes to speak only those again: voice.py stat link"""
+import asyncio, json, os, re, subprocess, sys
 import certifi
 if os.environ.get('CA_BUNDLE'): certifi.where=lambda: os.environ['CA_BUNDLE']
 import edge_tts
@@ -29,7 +31,10 @@ async def speak(s):
         cues.append({'text':line,'start':round(words[a][1],3),'end':round(words[i-1][2],3),'words':[[w,round(x,2)] for w,x,_ in words[a:i]]})
     return s['id'],{'seconds':round(d,3),'cues':cues}
 async def main():
-    out=dict(await asyncio.gather(*map(speak,json.load(open(R+'/scenes.json')))))
+    scenes=json.load(open(R+'/scenes.json')); only=sys.argv[1:]
+    old=json.load(open(R+'/src/voice.json')) if only else {}
+    new=dict(await asyncio.gather(*(speak(s) for s in scenes if not only or s['id'] in only)))
+    out={s['id']:new.get(s['id']) or old[s['id']] for s in scenes}
     json.dump(out,open(R+'/src/voice.json','w'),indent=1)
     for i,v in out.items(): print(i,v['seconds'],[c['start'] for c in v['cues']])
     print(round(sum(v['seconds'] for v in out.values()),1))
