@@ -38,7 +38,8 @@ async function settle(hash) {
   // Cloudflare allows 50 outgoing requests per call, so don't ask too often.
   for (let i = 0; i < 18; i++) {
     await sleep(i < 8 ? 1200 : 3000);
-    const r = await rpc.getTransaction(hash);
+    // One lost answer says nothing about the transaction. Keep asking.
+    const r = await rpc.getTransaction(hash).catch(() => ({}));
     if (r.status === 'SUCCESS') return r;
     if (r.status === 'FAILED') throw new Say('Stellar rejected the transaction.', 502);
   }
@@ -85,7 +86,7 @@ async function simulate(op) {
   if (r.error) throw refused(r.error);
   return S.scValToNative(r.result.retval);
 }
-const CODES = { 2: 'That stub doesn’t exist.', 4: 'That’s more than the buyer paid.', 5: 'There’s nothing left on this stub.', 6: 'That passkey isn’t on this stub.', 7: 'The approval doesn’t match this request. Try again.', 10: 'The buyer still has time to collect.' };
+const CODES = { 2: 'That stub doesn’t exist.', 4: 'That’s more than the buyer paid.', 5: 'There’s nothing left on this stub.', 6: 'That passkey isn’t on this stub.', 7: 'The approval doesn’t match this request. Try again.', 10: 'The buyer still has time to collect.', 13: 'This stub has changed. Reload the page.' };
 function refused(error) {
   const n = /Error\(Contract, #(\d+)\)/.exec(error)?.[1];
   const e = new Say(CODES[n] ?? 'The contract refused this.', 422);
@@ -153,6 +154,9 @@ async function prepare() {
     }
     if (k !== relay && !a?.balances.some(b => b.asset_code === 'USDC' && b.asset_issuer === USDC.issuer)) await send(k, [S.Operation.changeTrust({ asset: USDC })]);
   }));
+  // The way Stellar accounts say "payments to me need a memo" (SEP-29), as exchanges do.
+  const flag = 'config.memo_required', ex = await horizon.loadAccount(exchange.publicKey());
+  if (!ex.data_attr[flag]) await send(exchange, [S.Operation.manageData({ name: flag, value: '1' })]);
   await refill(120);
 }
 let ready;
@@ -181,16 +185,17 @@ const api = {
     const r = await send(shop, [contract.call('open', addr(shop.publicKey()), bytes(crypto.randomBytes(32)), i128(PAID), bytes(k))], { soroban: true });
     return { id: Buffer.from(S.scValToNative(r.result.returnValue)).toString('hex'), hash: r.hash };
   },
-  // `had` is the total the caller last saw refunded. If this refund is already on
-  // top of it, the answer got lost and the caller is asking again.
+  // `had` is the total the caller last saw refunded. The contract refuses a refund
+  // that doesn't build on it, so asking again after a lost answer can't pay twice.
   refund({ id, amount: a, had }) {
     const sid = hex(id, 32), n = amount(a);
-    if (had !== undefined && had !== '0') amount(had);
+    const before = had === '0' ? 0n : amount(had);
     return inLine('refund' + id, async () => {
-      const s = await stub(sid);
-      if (had !== undefined && s.refunded === BigInt(had) + n) return { hash: null, already: true };
+      const paid = async () => (await stub(sid)).refunded === before + n;
+      if (await paid()) return { hash: null, already: true };
       if (n <= PAID) await refill(Number(n) / 1e7);
-      return { hash: (await send(shop, [contract.call('refund', bytes(sid), i128(n))], { soroban: true })).hash };
+      try { return { hash: (await send(shop, [contract.call('refund', bytes(sid), i128(n), i128(before))], { soroban: true })).hash }; }
+      catch (e) { if (await paid().catch(() => false)) return { hash: null, already: true }; throw e; }
     });
   },
   // The attacks run against the live contract. A refused call never becomes a
@@ -198,7 +203,7 @@ const api = {
   async attack({ id, kind }) {
     const sid = hex(id, 32), s = await stub(sid), left = s.refunded - s.collected, to = relay.publicKey();
     let op;
-    if (kind === 'hi') op = contract.call('refund', bytes(sid), i128(PAID * 10n));
+    if (kind === 'hi') op = contract.call('refund', bytes(sid), i128(PAID * 10n), i128(s.refunded));
     else if (kind === 'nv') { // send it to a staff wallet, with a signature of their own
       const ask = await simulate(contract.call('collect_challenge', bytes(sid), addr(to), i128(left)));
       op = contract.call('collect', bytes(sid), addr(to), i128(left), assertion({ ...await forge(ask), key: 0 }));
@@ -229,17 +234,24 @@ const api = {
     hopOps(h).forEach(o => tx.addOperation(o));
     return { xdr: tx.build().toXDR() };
   },
-  async openHop({ id, account: a, xdr }) {
+  async openHop({ id, account: a, xdr, sig }) {
     const h = account(a), theirs = parse(xdr);
     const want = JSON.stringify(hopOps(h).map(o => o.toXDR('base64')));
     if (theirs.source !== relay.publicKey() || Number(theirs.fee) > 40000 || JSON.stringify(theirs.toEnvelope().v1.tx.operations.map(o => o.toXDR('base64'))) !== want) throw new Say('Bad request.');
-    // Each one ties up some of the relay's XLM, so it has to be for a refund that is waiting.
-    const s = await stub(hex(id, 32));
-    if (s.refunded === s.collected) throw new Say('There’s nothing left on this stub.', 422);
-    hops.set(id, (hops.get(id) ?? 0) + 1);
-    if (hops.get(id) > 8) throw new Say('Too many tries. Come back in an hour.', 429);
+    // Each one ties up some of the relay's XLM, so it has to be for a refund that is
+    // waiting, and the buyer's passkey must have picked this very account. Otherwise
+    // a stranger could use up the tries.
+    const sid = hex(id, 32), s = await stub(sid), left = s.refunded - s.collected;
+    if (!left) throw new Say('There’s nothing left on this stub.', 422);
+    if (!await approved(s, await simulate(contract.call('collect_challenge', bytes(sid), addr(h), i128(left))), sig)) throw new Say(CODES[7], 422);
+    if (hops.get(id) >= 8) throw new Say('Too many tries. Come back in an hour.', 429);
     topUp();
-    return inLine(relay.publicKey(), async () => { theirs.sign(relay); return { hash: (await push(theirs)).hash }; });
+    return inLine(relay.publicKey(), async () => {
+      theirs.sign(relay);
+      const { hash } = await push(theirs);
+      hops.set(id, (hops.get(id) ?? 0) + 1);
+      return { hash };
+    });
   },
   async forward({ xdr, close }) {
     const then = onward(xdr, close), a = await horizon.loadAccount(then.source).catch(() => null);
@@ -268,6 +280,15 @@ async function finish({ pay, shut }) {
   return { hash: r?.hash ?? null };
 }
 const hops = new Map(); // one-time accounts per stub, this hour
+/** The contract checks this again, and more strictly, before any money moves. */
+async function approved(s, ask, sig) {
+  const auth = blob(sig?.auth), client = blob(sig?.client), raw = hex(sig?.sig, 64), key = s.keys[sig.key];
+  let said; try { said = JSON.parse(client); } catch { return false; }
+  if (!key || said?.challenge !== Buffer.from(ask).toString('base64url')) return false;
+  const { subtle } = globalThis.crypto, how = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' };
+  const pub = await subtle.importKey('raw', key, how, false, ['verify']).catch(() => null);
+  return !!pub && subtle.verify(how, pub, raw, Buffer.concat([auth, crypto.createHash('sha256').update(client).digest()]));
+}
 const hopOps = h => [
   S.Operation.beginSponsoringFutureReserves({ sponsoredId: h }),
   S.Operation.createAccount({ destination: h, startingBalance: '0' }),
@@ -292,8 +313,9 @@ export async function answer(q, who) {
     if (q.method !== 'POST' || !Object.hasOwn(api, name ?? '')) return out(404, { error: 'Not found.' });
     const now = Math.floor(Date.now() / 36e5);
     if (now !== hour) { hits.clear(); hops.clear(); hour = now; }
-    hits.set(who, (hits.get(who) ?? 0) + 1);
-    if (hits.get(who) > 600) throw new Say('Too many tries. Come back in an hour.', 429);
+    // Opening a stub costs the most, and everyone waits in the same line for it.
+    const count = k => { hits.set(k, (hits.get(k) ?? 0) + 1); return hits.get(k); };
+    if (count(who) > 600 || name === 'open' && count(who + ' open') > 90) throw new Say('Too many tries. Come back in an hour.', 429);
     const raw = await q.text();
     if (raw.length > 20000) throw new Say('Too large.', 413);
     let body;

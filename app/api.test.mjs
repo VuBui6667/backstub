@@ -23,7 +23,7 @@ after(() => { server?.close(); server?.closeAllConnections(); });
 
 test('config gives out public keys only', () => assert.ok(!JSON.stringify(conf).match(/"S[A-Z2-7]{55}"/)));
 test('nonsense is turned away', async () => {
-  for (const [n, b] of [['open', {}], ['open', { key: '04' }], ['open', { key: 'zz'.repeat(65) }], ['refund', { id, amount: '-5' }], ['refund', { id, amount: '1e9' }], ['refund', { id, amount: 5 }], ['refund', { id: '../x', amount: '1' }], ['collect', { id, to: 'GABC', amount: '1' }], ['attack', { id, kind: 'x' }], ['hop', { account: 'CAFFNAZC7PCFF3VK24LV5GQZGSR6E6GAIJONA2ZNTX6DTZDCI22DYBE2' }], ['forward', { xdr: 'AAAA' }]])
+  for (const [n, b] of [['open', {}], ['open', { key: '04' }], ['open', { key: 'zz'.repeat(65) }], ['refund', { id, amount: '-5', had: '0' }], ['refund', { id, amount: '1e9', had: '0' }], ['refund', { id, amount: 5, had: '0' }], ['refund', { id, amount: '5' }], ['refund', { id: '../x', amount: '1', had: '0' }], ['collect', { id, to: 'GABC', amount: '1' }], ['attack', { id, kind: 'x' }], ['hop', { account: 'CAFFNAZC7PCFF3VK24LV5GQZGSR6E6GAIJONA2ZNTX6DTZDCI22DYBE2' }], ['forward', { xdr: 'AAAA' }]])
     assert.equal((await post(n, b)).status, 400, n + JSON.stringify(b));
   assert.equal((await post('open', 0, '{')).status, 400);
   assert.equal((await post('open', 0, 'null')).status, 400);
@@ -31,9 +31,9 @@ test('nonsense is turned away', async () => {
   for (const n of ['constructor', 'toString', 'nope']) assert.equal((await post(n)).status, 404);
   assert.equal((await fetch(url.replace('/api/', '/.accounts.json'))).status, 404);
 });
-test('a stub that doesn’t exist can’t be refunded', async () => assert.equal((await post('refund', { id: 'ab'.repeat(32), amount: '1' })).status, 422));
+test('a stub that doesn’t exist can’t be refunded', async () => assert.equal((await post('refund', { id: 'ab'.repeat(32), amount: '1', had: '0' })).status, 422));
 test('the contract, not the server, caps the refund', async () => {
-  const r = await post('refund', { id, amount: '1200000001' });
+  const r = await post('refund', { id, amount: '1200000001', had: '0' });
   assert.equal(r.contract, '#4');
 });
 test('the relay only opens the one-time account it was asked for', async () => {
@@ -75,6 +75,25 @@ test('asking twice for the same refund pays once', async () => {
   const [a, b] = await Promise.all([ask(), ask()]);
   assert.ok(a.hash && !a.already);
   assert.ok(b.already && !b.hash);
+});
+test('a refund that Stellar goes quiet on still pays once', { skip: !!process.env.BACKSTUB_URL }, async () => {
+  const real = S.rpc.Server.prototype.getTransaction; let lost = 0;
+  S.rpc.Server.prototype.getTransaction = function (...a) { return lost++ < 2 ? Promise.reject(new Error('lost')) : real.apply(this, a); };
+  try {
+    const ask = () => post('refund', { id, amount: '20000000', had: '10000000' });
+    const first = await ask(), again = await ask();
+    assert.ok(first.hash && lost > 2);
+    assert.ok(again.already);
+  } finally { S.rpc.Server.prototype.getTransaction = real; }
+});
+test('a refund based on an old total is refused', async () => {
+  assert.equal((await post('refund', { id, amount: '50000000', had: '0' })).contract, '#13');
+});
+test('a stranger can’t use up the buyer’s one-time accounts', async () => {
+  const h = S.Keypair.random().publicKey(), { xdr } = await post('hop', { account: h });
+  assert.equal((await post('openHop', { id, account: h, xdr })).status, 400);
+  const client = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: 'x' })).toString('hex');
+  assert.equal((await post('openHop', { id, account: h, xdr, sig: { auth: '00', client, sig: '11'.repeat(64), key: 0 } })).status, 422);
 });
 test('all three attacks are refused by the contract', async () => {
   const got = await Promise.all(['nv', 'em', 'hi'].map(kind => post('attack', { id, kind })));

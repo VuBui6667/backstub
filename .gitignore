@@ -8,4 +8,5 @@ site
 .wrangler
 .dev.vars
 .seed
+.seed.local
 .secrets.env

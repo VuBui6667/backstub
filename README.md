@@ -4,14 +4,18 @@
 
 **Crypto refunds that reach the buyer.**
 
-Plenty of people pay with stablecoins straight from an exchange account. The payment
+About [70% of stablecoin checkout payments](https://www.prnewswire.com/news-releases/stablecoin-fees-could-add-10-to-a-20-purchase-research-finds-ahead-of-black-friday-302951697.html)
+to Orbital's merchants came straight from exchange accounts in August to October 2026. Such a payment
 comes from a wallet the exchange shares between thousands of customers, so a refund
 sent back to it can get lost. Stripe's docs warn about it: ["If your customer paid from
 an exchange or omnibus wallet, they might not be able to recover refunded
 funds."](https://docs.stripe.com/payments/deposit-mode-stablecoin-payments)
+That page is about Base, Tempo and Solana. Exchanges on Stellar share wallets the same way.
 
-Some payment services email the buyer a link to type an address into. That works until
-someone else opens the email, or someone at the shop changes the address.
+Payment services such as BitPay ask the buyer for an address by email when a refund comes up,
+some with a login on top. The buyer then has to trust that nobody else is in that account, and
+that nobody at the shop or the service changes the address. A stub has no address to change:
+only the buyer's own device can pick one, and the contract checks it.
 
 With Backstub, the shop refunds a **stub** instead of an address. The buyer saves the
 stub at checkout with a fingerprint, face or device PIN. They need no wallet. When a
@@ -69,15 +73,23 @@ own recommendation for contract accounts, but the exchange has to support it.
 
 ## Try it
 
-You need Node 22. The contract is already deployed, at the address in
-[`app/contract.json`](app/contract.json). To run your own copy you also need Rust and
-[`stellar-cli`](https://developers.stellar.org/docs/tools/cli) 30.
+You need Node 22.
+
+```sh
+cd app
+npm install
+npm start        # http://localhost:4180
+```
+
+The first start makes its own test accounts, which takes about half a minute. It uses the
+contract at the address in [`app/contract.json`](app/contract.json). To deploy a contract of
+your own you also need Rust and
+[`stellar-cli`](https://developers.stellar.org/docs/tools/cli) 30:
 
 ```sh
 cd contract && stellar contract build && cd ../app
-npm install
 npm run setup    # makes funded test accounts and deploys the contract
-npm start        # http://localhost:4180
+npm start
 ```
 
 `npm run setup` writes the test accounts' secret keys to `app/.accounts.json`, which git
@@ -86,9 +98,8 @@ ignores.
 ### Put it online
 
 It runs on Cloudflare's free plan. The page is a Pages site. The shop is a Worker with one
-Durable Object, so its transactions wait in one line. Change the name `backstub` in
-`app/pages/wrangler.jsonc`, `app/worker/wrangler.jsonc` and `app/package.json` for a copy
-of your own.
+Durable Object, so its transactions wait in one line. For a copy of your own, change the
+name `backstub` in `app/pages/wrangler.jsonc`, `app/worker/wrangler.jsonc` and `app/package.json`.
 
 ```sh
 cd app
@@ -108,22 +119,22 @@ The shop makes two contract calls. [`app/shop.mjs`](app/shop.mjs) shows both.
 | When | Call |
 |---|---|
 | Checkout | `open(shop, order_hash, amount, buyer_key)` returns the stub ID |
-| Refund | `refund(stub_id, amount)`, as often as needed up to the order amount |
+| Refund | `refund(stub_id, amount, refunded_before)`, as often as needed up to the order amount |
 
-The contract pays every `refund` it gets, up to the order amount. If an answer gets lost,
-read the stub before you ask again, as `shop.mjs` does.
+`refunded_before` is what the shop has refunded on this stub so far. If an answer gets lost, send
+the same call again: the contract refuses a refund that already went through.
 
 ## Tests
 
 ```sh
-cd contract && cargo test       # 26 contract tests
+cd contract && cargo test       # 27 contract tests
 cd app && npm test              # talks to the server the way an attacker would
 cd app && npm run test:browser  # whole journeys in Chromium, on testnet
 ```
 
 The browser tests need Playwright. They cover the normal path, a connection lost while
 the money is moving, a buyer who gives up half way, a stranger who tries to jam the
-transfer, and a lost first device.
+transfer, a refund made on another computer, two stubs in two tabs, and a lost first device.
 
 ## Limits
 
@@ -140,6 +151,11 @@ transfer, and a lost first device.
 - **The relay can stall.** It can't redirect a refund, but it can refuse to submit one.
   `collect` accepts a submission from anyone, though this demo only offers its own relay.
 - **Passkeys can be added, not removed.** A stub holds up to three.
+- **An approval has no end date.** If the relay sits on one, it stays usable until the buyer
+  approves something else on that stub. It still only pays the address and amount approved.
+- **An exchange address without a memo is only caught if the account says it needs one**
+  ([SEP-29](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0029.md)).
+- **Nothing tells the buyer a refund has come in.** They see it when they open their stub.
 - **The shop declares the order amount.** The contract can't see the original payment.
 - **It can't** force a shop to refund, settle a dispute, stop staff moving the shop's other
   money, or recover money already sent to the wrong wallet.

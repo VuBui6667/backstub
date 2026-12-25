@@ -3,6 +3,7 @@
 //   node e2e.mjs retry      the answer gets lost half way, and a retry finishes it
 //   node e2e.mjs rescue     same, but the buyer gives up; the next visit finishes it
 //   node e2e.mjs dust      a stranger sends money to the one-time account to jam it
+//   node e2e.mjs apart     the shop refunds from its own computer; two stubs in two tabs
 //   node e2e.mjs spare      phone-sized; the first device is lost for good
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -53,6 +54,35 @@ try {
   await p.goto(url);
   await tap('.do [data-a=add]'); await tap('[data-a=yes]'); await h1('Maya returns'); say('stub opened');
   if (phone) await tap('[data-q="60.00"]');
+  if (mode === 'apart') {
+    const one = p.url(), id = new URL(one).searchParams.get('stub');
+    const api = (n, body) => fetch(url + 'api/' + n, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    // Another tab gets a stub of its own, and the first tab keeps to its own.
+    const tab = await me.ctx.newPage(), c2 = await me.ctx.newCDPSession(tab);
+    await c2.send('WebAuthn.enable'); await c2.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+    await tab.goto(url); await tab.locator('h1', { hasText: 'Maya returns' }).waitFor({ timeout: 30000 });
+    await tab.locator('#cta').click(); await tab.locator('.do [data-a=add]').click(); await tab.locator('[data-a=yes]').click();
+    await tab.locator('h1', { hasText: 'Maya returns' }).waitFor({ timeout: 60000 }); const two = tab.url();
+    if (one === two) throw new Error('same stub twice');
+    say('second tab, second stub');
+    await tap('[data-q="60.00"]'); await tap('[data-a=refund]'); await h1('steal');
+    await tab.waitForTimeout(9000);
+    if (!(await tab.locator('h1').innerText()).includes('Maya returns')) throw new Error('the refund went to the other tab’s stub');
+    say('first tab refunded its own stub');
+    // The shop refunds from somewhere else. The buyer's page notices.
+    const { hash } = await api('refund', { id: new URL(two).searchParams.get('stub'), amount: '1200000000', had: '0' }); if (!hash) throw new Error('no refund');
+    await tab.locator('h1', { hasText: 'A refund is waiting' }).waitFor({ timeout: 30000 }); say('the open page noticed the refund'); await tab.reload();
+    await tab.locator('h1', { hasText: 'A refund is waiting' }).waitFor({ timeout: 30000 });
+    await api('refund', { id, amount: '600000000', had: '600000000' }); await p.reload(); await h1('A refund is waiting');
+    if (await p.locator('#am').innerText() !== '120.00') await p.waitForFunction(() => document.getElementById('am').textContent === '120.00', null, { timeout: 5000 });
+    say('so did the other one after a reload'); await shot('waiting');
+    // An exchange address without a memo is stopped before anyone approves anything.
+    const { exchange } = await api('config');
+    await tap('[data-to=wa]'); await p.fill('#addr', exchange); await tap('[data-a=claim]');
+    await p.locator('.err', { hasText: 'needs a memo' }).waitFor({ timeout: 20000 }); say('exchange address without a memo refused');
+    await tap('[data-to=ex]'); await me.collect(); await h1('has her money'); say('OK');
+    await b.close(); server?.close(); server?.closeAllConnections(); process.exit(bad.length ? 1 : 0);
+  }
   await tap('[data-a=refund]'); await h1('steal'); say('refunded');
   if (phone) { await tap('[data-a=rest]'); await p.locator('.ln', { hasText: 'Refunded' }).nth(1).waitFor({ timeout: 60000 }); say('second half refunded'); }
   for (const k of ['nv', 'em', 'hi']) await tap(`[data-k=${k}]`);
@@ -74,7 +104,7 @@ try {
 
     // A stranger with the link gets nowhere.
     const thief = await person(); await thief.device('internal');
-    await thief.p.goto(link); await thief.h1('Now Maya'); await thief.collect('wa');
+    await thief.p.goto(link); await thief.h1('A refund is waiting'); await thief.collect('wa');
     await thief.p.locator('.sheet .err').waitFor({ timeout: 70000 }); say('stranger with the link:', await thief.p.locator('.sheet .err').innerText());
     await me.ctx.close(); say('first device gone, browser data too');
 
@@ -82,17 +112,21 @@ try {
     me = await person();
     const spare = await me.device('internal');
     for (const credential of credentials) await me.cdp.send('WebAuthn.addCredential', { authenticatorId: spare, credential });
-    await me.p.goto(link); await me.h1('Now Maya'); await me.shot('linked'); await me.collect('wa');
+    await me.p.goto(link); await me.h1('A refund is waiting'); await me.shot('linked'); await me.collect('wa');
   } else if (mode === 'exchange') await me.collect();
   else if (mode === 'dust') {
     const { dust } = await stranger(); let hop;
+    // First the money doesn't leave the stub at all. Dust alone must not look like a refund.
+    await p.route('**/api/collect', async r => { await dust(r.request().postDataJSON().to); await r.abort(); });
+    await me.collect(); await p.locator('.sheet .err').waitFor({ timeout: 60000 }); say('dust alone:', await p.locator('.sheet .err').innerText());
+    await p.unroute('**/api/collect'); await tap('[data-a=close]');
     await p.route('**/api/collect', async r => { hop = r.request().postDataJSON().to; await dust(hop); say('stranger sent 0.0000001 USDC to', hop); await r.continue(); });
     await me.collect(); await h1('has her money'); say('collected all the same');
     const there = () => fetch('https://horizon-testnet.stellar.org/accounts/' + hop).then(r => r.status);
     if (await there() !== 200) throw new Error('the dust should have kept the account open');
     await p.reload(); for (let i = 0; i < 20 && await there() === 200; i++) await p.waitForTimeout(1500);
     if (await there() !== 404) throw new Error('one-time account still open'); say('next visit closed the one-time account');
-    await p.reload(); await p.waitForFunction(() => JSON.parse(localStorage.getItem('backstub-trips')).length === 0, null, { timeout: 15000 });
+    await p.reload(); await p.waitForFunction(() => JSON.parse(localStorage.getItem('backstub-trips')).every(t => !t.done), null, { timeout: 15000 });
   } else {
     // The stub pays out, then everything after that is cut off.
     let cut = true;

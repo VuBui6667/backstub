@@ -39,6 +39,7 @@ pub enum Error {
     TooEarly = 10,
     BadKey = 11,
     BadDestination = 12,
+    AlreadyRefunded = 13,
 }
 
 #[contracttype]
@@ -149,12 +150,17 @@ impl Backstub {
         id
     }
 
-    /// The shop pays a full or partial refund into the stub.
-    pub fn refund(env: Env, id: BytesN<32>, amount: i128) {
+    /// The shop pays a full or partial refund into the stub. `before` is the
+    /// total refunded so far, as the shop knows it. A repeat of a refund that
+    /// already went through no longer fits, so retrying can't pay twice.
+    pub fn refund(env: Env, id: BytesN<32>, amount: i128, before: i128) {
         let mut stub = load(&env, &id);
         stub.shop.require_auth();
         if amount <= 0 {
             panic_with_error!(&env, Error::BadAmount);
+        }
+        if before != stub.refunded {
+            panic_with_error!(&env, Error::AlreadyRefunded);
         }
         if amount > stub.paid - stub.refunded {
             panic_with_error!(&env, Error::MoreThanPaid);

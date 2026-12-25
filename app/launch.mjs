@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { openShop, prepared } from './shop.mjs';
 
 process.chdir(new URL('.', import.meta.url).pathname);
+const site = /"name": "([^"]+)"/.exec(fs.readFileSync('pages/wrangler.jsonc', 'utf8'))[1];
 const run = args => spawnSync('npx', ['wrangler', ...args], { stdio: 'inherit' }).status === 0;
 const must = args => { if (!run(args)) { console.error('\nStopped: wrangler ' + args[0] + ' failed. See the message above.'); process.exit(1); } };
 
@@ -21,8 +22,8 @@ try {
 } finally { fs.rmSync(secrets); }
 if (!process.exitCode) {
   // --force keeps wrangler on Pages. Without it, "create" can publish the whole folder it runs in, so it also runs in pages/.
-  const made = spawnSync('npx', ['wrangler', 'pages', 'project', 'create', 'backstub', '--production-branch', 'main', '--force', '--cwd', 'pages'], { encoding: 'utf8' });
+  const made = spawnSync('npx', ['wrangler', 'pages', 'project', 'create', site, '--production-branch', 'main', '--force', '--cwd', 'pages'], { encoding: 'utf8' });
   const said = made.stdout + made.stderr;
   if (made.status !== 0 && !/already exists/i.test(said)) { console.error(said); process.exit(1); }
-  must(['pages', 'deploy', '--cwd', 'pages', '--project-name', 'backstub', '--branch', 'main']);
+  must(['pages', 'deploy', '--cwd', 'pages', '--project-name', site, '--branch', 'main']);
 }

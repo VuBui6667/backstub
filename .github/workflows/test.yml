@@ -22,3 +22,15 @@ jobs:
         working-directory: app
       - run: BACKSTUB_SEED=$(openssl rand -hex 32) npm test
         working-directory: app
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm install --no-save playwright && npx playwright install --with-deps chromium && npm run build
+        working-directory: app
+      - run: BACKSTUB_SEED=$(openssl rand -hex 32) node e2e.mjs exchange
+        working-directory: app

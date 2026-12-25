@@ -1,11 +1,16 @@
 // Runs the demo on your own computer: the site that build.mjs made, and the shop.
 import http from 'node:http';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { answer, openShop, prepared } from './shop.mjs';
 
 const at = p => new URL(p, import.meta.url);
-const seed = process.env.BACKSTUB_SEED;
-openShop(seed ? { seed } : { accounts: JSON.parse(fs.readFileSync(at('.accounts.json'))) });
+// The shop's test accounts come from a seed, from setup.mjs, or are made up on the first start.
+const mine = at('.seed.local');
+if (!process.env.BACKSTUB_SEED && !fs.existsSync(at('.accounts.json')) && !fs.existsSync(mine)) fs.writeFileSync(mine, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+openShop(process.env.BACKSTUB_SEED ? { seed: process.env.BACKSTUB_SEED }
+  : fs.existsSync(at('.accounts.json')) ? { accounts: JSON.parse(fs.readFileSync(at('.accounts.json'))) }
+  : { seed: fs.readFileSync(mine, 'utf8').trim() });
 
 const files = { '/': ['index.html', 'text/html; charset=utf-8'], '/live.js': ['live.js', 'text/javascript'] };
 export const server = http.createServer(async (q, r) => {

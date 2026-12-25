@@ -64,6 +64,9 @@ impl World {
     fn c(&self) -> BackstubClient<'_> {
         BackstubClient::new(&self.env, &self.contract)
     }
+    fn refund(&self, id: &BytesN<32>, amount: &i128) {
+        self.c().refund(id, amount, &self.c().stub(id).refunded);
+    }
     fn bal(&self, a: &Address) -> i128 {
         TokenClient::new(&self.env, &self.token).balance(a)
     }
@@ -98,7 +101,7 @@ impl World {
 #[test]
 fn full_refund_reaches_the_buyer() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     assert_eq!(w.bal(&w.contract), PAID);
     let to = w.dest();
     let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &to, &PAID));
@@ -110,9 +113,9 @@ fn full_refund_reaches_the_buyer() {
 #[test]
 fn partial_refunds_add_up_and_stop_at_the_order_amount() {
     let w = world();
-    w.c().refund(&w.id, &(PAID / 2));
-    w.c().refund(&w.id, &(PAID / 2));
-    assert_eq!(w.c().try_refund(&w.id, &1), Err(Ok(Error::MoreThanPaid.into())));
+    w.refund(&w.id, &(PAID / 2));
+    w.refund(&w.id, &(PAID / 2));
+    assert_eq!(w.c().try_refund(&w.id, &1, &w.c().stub(&w.id).refunded), Err(Ok(Error::MoreThanPaid.into())));
     assert_eq!(w.bal(&w.contract), PAID);
 }
 
@@ -120,28 +123,28 @@ fn partial_refunds_add_up_and_stop_at_the_order_amount() {
 fn refund_and_collect_twice() {
     let w = world();
     for _ in 0..2 {
-        w.c().refund(&w.id, &(PAID / 2));
+        w.refund(&w.id, &(PAID / 2));
         let to = w.dest();
         let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &to, &(PAID / 2)));
         w.c().collect(&w.id, &to, &(PAID / 2), &sig);
         assert_eq!(w.bal(&to.address()), PAID / 2);
     }
-    assert_eq!(w.c().try_refund(&w.id, &1), Err(Ok(Error::MoreThanPaid.into())));
+    assert_eq!(w.c().try_refund(&w.id, &1, &w.c().stub(&w.id).refunded), Err(Ok(Error::MoreThanPaid.into())));
 }
 
 #[test]
 fn oversized_and_nonsense_refunds_are_blocked() {
     let w = world();
-    assert_eq!(w.c().try_refund(&w.id, &(PAID * 10)), Err(Ok(Error::MoreThanPaid.into())));
-    assert_eq!(w.c().try_refund(&w.id, &i128::MAX), Err(Ok(Error::MoreThanPaid.into())));
-    assert_eq!(w.c().try_refund(&w.id, &0), Err(Ok(Error::BadAmount.into())));
-    assert_eq!(w.c().try_refund(&w.id, &-5), Err(Ok(Error::BadAmount.into())));
+    assert_eq!(w.c().try_refund(&w.id, &(PAID * 10), &w.c().stub(&w.id).refunded), Err(Ok(Error::MoreThanPaid.into())));
+    assert_eq!(w.c().try_refund(&w.id, &i128::MAX, &w.c().stub(&w.id).refunded), Err(Ok(Error::MoreThanPaid.into())));
+    assert_eq!(w.c().try_refund(&w.id, &0, &w.c().stub(&w.id).refunded), Err(Ok(Error::BadAmount.into())));
+    assert_eq!(w.c().try_refund(&w.id, &-5, &w.c().stub(&w.id).refunded), Err(Ok(Error::BadAmount.into())));
 }
 
 #[test]
 fn employee_cannot_swap_the_destination() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &w.dest(), &PAID));
     let theirs = w.dest();
     assert_eq!(
@@ -153,7 +156,7 @@ fn employee_cannot_swap_the_destination() {
 #[test]
 fn another_passkey_cannot_collect() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     let thief = SigningKey::from_slice(&[9; 32]).unwrap();
     let to = w.dest();
     let ask = w.c().collect_challenge(&w.id, &to, &PAID);
@@ -168,7 +171,7 @@ fn another_passkey_cannot_collect() {
 #[test]
 fn a_signature_works_once_even_after_a_new_refund() {
     let w = world();
-    w.c().refund(&w.id, &(PAID / 2));
+    w.refund(&w.id, &(PAID / 2));
     let to = w.dest();
     let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &to, &(PAID / 2)));
     w.c().collect(&w.id, &to, &(PAID / 2), &sig);
@@ -176,7 +179,7 @@ fn a_signature_works_once_even_after_a_new_refund() {
         w.c().try_collect(&w.id, &to, &(PAID / 2), &sig),
         Err(Ok(Error::NothingToCollect.into()))
     );
-    w.c().refund(&w.id, &(PAID / 2));
+    w.refund(&w.id, &(PAID / 2));
     assert_eq!(
         w.c().try_collect(&w.id, &to, &(PAID / 2), &sig),
         Err(Ok(Error::WrongRequest.into()))
@@ -187,8 +190,8 @@ fn a_signature_works_once_even_after_a_new_refund() {
 fn a_signature_for_one_stub_does_not_open_another() {
     let w = world();
     let other = w.c().open(&w.shop, &BytesN::from_array(&w.env, &[2; 32]), &PAID, &public(&w.env, &w.maya));
-    w.c().refund(&w.id, &PAID);
-    w.c().refund(&other, &PAID);
+    w.refund(&w.id, &PAID);
+    w.refund(&other, &PAID);
     let to = w.dest();
     let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &to, &PAID));
     assert_eq!(
@@ -200,7 +203,7 @@ fn a_signature_for_one_stub_does_not_open_another() {
 #[test]
 fn the_memo_id_is_part_of_what_is_signed() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     let exchange = w.env.register_stellar_asset_contract_v2(w.shop.clone()).issuer().address();
     let mine = MuxedAddress::new(exchange.clone(), 555001);
     let other = MuxedAddress::new(exchange.clone(), 555002);
@@ -219,7 +222,7 @@ fn the_memo_id_is_part_of_what_is_signed() {
 #[test]
 fn signing_up_or_skipping_the_fingerprint_is_not_approval() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     let to = w.dest();
     let ask = w.c().collect_challenge(&w.id, &to, &PAID);
     let s = w.sign_raw(&w.maya, 0, &ask, "webauthn.create", 0x05);
@@ -233,7 +236,7 @@ fn signing_up_or_skipping_the_fingerprint_is_not_approval() {
 #[test]
 fn a_spare_passkey_needs_the_first_one() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     let spare = SigningKey::from_slice(&[8; 32]).unwrap();
     let pk = public(&w.env, &spare);
     let ask = w.c().add_key_challenge(&w.id, &pk);
@@ -261,7 +264,7 @@ fn only_three_passkeys_fit() {
 fn shop_gets_it_back_only_after_90_days() {
     let w = world();
     w.env.ledger().set_timestamp(1_000);
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     w.env.ledger().set_timestamp(1_000 + RECLAIM_AFTER - 1);
     assert_eq!(w.c().try_reclaim(&w.id), Err(Ok(Error::TooEarly.into())));
     w.env.ledger().set_timestamp(1_000 + RECLAIM_AFTER);
@@ -269,7 +272,7 @@ fn shop_gets_it_back_only_after_90_days() {
     w.c().reclaim(&w.id);
     assert_eq!(w.bal(&w.shop), before + PAID);
     // and can still refund the buyer again later
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
 }
 
 #[test]
@@ -283,19 +286,19 @@ fn an_order_has_one_stub_and_its_key_cannot_be_replaced() {
 #[test]
 fn only_the_shop_can_open_refund_and_reclaim() {
     let w = world();
-    w.c().refund(&w.id, &1);
+    w.refund(&w.id, &1);
     w.env.ledger().set_timestamp(RECLAIM_AFTER * 2);
     w.env.set_auths(&[]);
     let pk = public(&w.env, &w.maya);
     assert!(w.c().try_open(&w.shop, &BytesN::from_array(&w.env, &[3; 32]), &PAID, &pk).is_err());
-    assert!(w.c().try_refund(&w.id, &1).is_err());
+    assert!(w.c().try_refund(&w.id, &1, &w.c().stub(&w.id).refunded).is_err());
     assert!(w.c().try_reclaim(&w.id).is_err());
 }
 
 #[test]
 fn collecting_needs_no_account_from_the_buyer() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     let to = w.dest();
     let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &to, &PAID));
     w.env.set_auths(&[]);
@@ -307,8 +310,8 @@ fn collecting_needs_no_account_from_the_buyer() {
 fn one_buyer_cannot_reach_another_buyers_money() {
     let w = world();
     let other = w.c().open(&w.shop, &BytesN::from_array(&w.env, &[2; 32]), &PAID, &public(&w.env, &SigningKey::from_slice(&[9; 32]).unwrap()));
-    w.c().refund(&w.id, &(PAID / 2));
-    w.c().refund(&other, &PAID);
+    w.refund(&w.id, &(PAID / 2));
+    w.refund(&other, &PAID);
     let to = w.dest();
     for amount in [PAID / 2 + 1, PAID, 0, -1] {
         let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &to, &amount));
@@ -319,10 +322,10 @@ fn one_buyer_cannot_reach_another_buyers_money() {
 #[test]
 fn a_late_refund_does_not_spoil_a_signature() {
     let w = world();
-    w.c().refund(&w.id, &(PAID / 2));
+    w.refund(&w.id, &(PAID / 2));
     let to = w.dest();
     let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &to, &(PAID / 2)));
-    w.c().refund(&w.id, &1);
+    w.refund(&w.id, &1);
     w.c().collect(&w.id, &to, &(PAID / 2), &sig);
     assert_eq!(w.bal(&to.address()), PAID / 2);
     let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &to, &1));
@@ -333,7 +336,7 @@ fn a_late_refund_does_not_spoil_a_signature() {
 #[test]
 fn a_signature_is_tied_to_one_contract_and_one_network() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     let to = w.dest();
     let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &to, &PAID));
 
@@ -341,7 +344,7 @@ fn a_signature_is_tied_to_one_contract_and_one_network() {
     let twin = BackstubClient::new(&w.env, &twin);
     let id = twin.open(&w.shop, &BytesN::from_array(&w.env, &[1; 32]), &PAID, &public(&w.env, &w.maya));
     assert_eq!(id, w.id);
-    twin.refund(&id, &PAID);
+    twin.refund(&id, &PAID, &0);
     assert_eq!(twin.try_collect(&id, &to, &PAID, &sig), Err(Ok(Error::WrongRequest.into())));
 
     w.env.ledger().with_mut(|l| l.network_id = [9; 32]);
@@ -363,12 +366,12 @@ fn an_approval_for_a_key_cannot_be_reused_or_doubled() {
 #[test]
 fn an_old_approval_dies_when_the_shop_reclaims() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     let to = w.dest();
     let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &to, &PAID));
     w.env.ledger().set_timestamp(RECLAIM_AFTER);
     w.c().reclaim(&w.id);
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     assert_eq!(w.c().try_collect(&w.id, &to, &PAID, &sig), Err(Ok(Error::WrongRequest.into())));
 }
 
@@ -377,9 +380,9 @@ fn each_refund_starts_the_90_days_again() {
     let w = world();
     let day = RECLAIM_AFTER / 90;
     w.env.ledger().set_timestamp(1);
-    w.c().refund(&w.id, &(PAID / 2));
+    w.refund(&w.id, &(PAID / 2));
     w.env.ledger().set_timestamp(80 * day);
-    w.c().refund(&w.id, &(PAID / 2));
+    w.refund(&w.id, &(PAID / 2));
     w.env.ledger().set_timestamp(100 * day);
     assert_eq!(w.c().try_reclaim(&w.id), Err(Ok(Error::TooEarly.into())));
     w.env.ledger().set_timestamp(170 * day);
@@ -399,7 +402,7 @@ fn malformed_keys_are_refused() {
 #[test]
 fn money_cannot_be_sent_to_the_contract_itself() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     let to: MuxedAddress = w.contract.clone().into();
     let sig = w.sign(&w.maya, 0, &w.c().collect_challenge(&w.id, &to, &PAID));
     assert_eq!(w.c().try_collect(&w.id, &to, &PAID, &sig), Err(Ok(Error::BadDestination.into())));
@@ -408,7 +411,7 @@ fn money_cannot_be_sent_to_the_contract_itself() {
 #[test]
 fn another_shop_cannot_act_on_the_stub() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     w.env.ledger().set_timestamp(RECLAIM_AFTER * 2);
     let rival = Address::generate(&w.env);
     let auth = |name: &'static str, args| {
@@ -420,17 +423,29 @@ fn another_shop_cannot_act_on_the_stub() {
     auth("reclaim", (&w.id,).into_val(&w.env));
     assert!(w.c().try_reclaim(&w.id).is_err());
     auth("refund", (&w.id, 1i128).into_val(&w.env));
-    assert!(w.c().try_refund(&w.id, &1).is_err());
+    assert!(w.c().try_refund(&w.id, &1, &w.c().stub(&w.id).refunded).is_err());
 }
 
 #[test]
 fn a_stub_is_kept_well_past_its_90_days() {
     let w = world();
-    w.c().refund(&w.id, &PAID);
+    w.refund(&w.id, &PAID);
     let day = 17_280;
     w.env.as_contract(&w.contract, || {
         let max = w.env.storage().max_ttl();
         assert_eq!(w.env.storage().persistent().get_ttl(&Key::Stub(w.id.clone())), max);
         assert_eq!(w.env.storage().instance().get_ttl(), 30 * day);
     });
+}
+
+#[test]
+fn a_repeated_refund_pays_once() {
+    let w = world();
+    let half = PAID / 2;
+    w.c().refund(&w.id, &half, &0);
+    assert_eq!(w.c().try_refund(&w.id, &half, &0), Err(Ok(Error::AlreadyRefunded.into())));
+    assert_eq!(w.c().stub(&w.id).refunded, half);
+    assert_eq!(w.bal(&w.contract), half);
+    w.c().refund(&w.id, &half, &half);
+    assert_eq!(w.c().stub(&w.id).refunded, PAID);
 }

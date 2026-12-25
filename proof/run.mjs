@@ -25,7 +25,7 @@ async function stubWith(amount) {
   const cred = await b.create();
   const o = await soroban(shop, c.call('open', addr(shop.publicKey()), bytes(crypto.randomBytes(32)), i128(units(amount)), bytes(cred.key)));
   const stub = Buffer.from(o.value);
-  const r = await soroban(shop, c.call('refund', bytes(stub), i128(units(amount))));
+  const r = await soroban(shop, c.call('refund', bytes(stub), i128(units(amount)), i128(0n)));
   say(`stub ${stub.toString('hex').slice(0, 8)}: opened (fee ${o.fee}), refunded ${amount} (fee ${r.fee})`, link(r.hash));
   return { cred, stub, amount };
 }
