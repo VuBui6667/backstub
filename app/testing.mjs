@@ -1,5 +1,6 @@
 // Throwaway testnet accounts, for the Refund Desk's test mode and the example app.
 import { Asset, Horizon, Keypair, Memo, Networks, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
+import { friendbot } from './friendbot.mjs';
 
 export const USDC = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
 export const horizon = new Horizon.Server('https://horizon-testnet.stellar.org');
@@ -15,8 +16,8 @@ const send = async (key, op, memo) => {
 };
 async function funded() {
   const key = Keypair.random();
-  const r = await fetch('https://friendbot.stellar.org?addr=' + key.publicKey());
-  if (!r.ok) throw new Error('Stellar’s test network has no free accounts right now. Try again in a minute.');
+  if (!(await friendbot(key.publicKey())))
+    throw new Error('Stellar’s test network has no free accounts right now. Try again in a minute.');
   return key;
 }
 /** A seller that can take USDC. */

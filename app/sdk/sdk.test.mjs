@@ -7,6 +7,7 @@ import { backstub } from './index.mjs';
 import { addKeyMessage, collectMessage, rawSignature } from './buyer.mjs';
 import { isOnward, onward } from './exchange.mjs';
 import place from '../contract.json' with { type: 'json' };
+import { friendbot } from '../friendbot.mjs';
 
 const NET = S.Networks.TESTNET,
   USDC = new S.Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
@@ -32,7 +33,7 @@ function device() {
 }
 async function account(want) {
   const k = S.Keypair.random();
-  assert.ok((await fetch('https://friendbot.stellar.org?addr=' + k.publicKey())).ok, 'friendbot');
+  assert.ok(await friendbot(k.publicKey()), 'friendbot');
   if (want === undefined) return k;
   const b = new S.TransactionBuilder(await horizon.loadAccount(k.publicKey()), {
     fee: '10000',

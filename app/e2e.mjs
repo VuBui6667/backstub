@@ -9,6 +9,7 @@
 //   node e2e.mjs race      two devices collect the same refund
 //   node e2e.mjs spare      phone-sized; the first device is lost for good
 import { createRequire } from 'module';
+import { friendbot } from './friendbot.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const mode = process.argv[2] ?? 'exchange',
   shots = process.env.SHOTS,
@@ -80,7 +81,7 @@ async function stranger() {
     key = S.Keypair.random(),
     hz = new S.Horizon.Server('https://horizon-testnet.stellar.org');
   const USDC = new S.Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
-  await fetch('https://friendbot.stellar.org?addr=' + key.publicKey());
+  await friendbot(key.publicKey());
   const send = async (...ops) => {
     const b = new S.TransactionBuilder(await hz.loadAccount(key.publicKey()), {
       fee: '10000',

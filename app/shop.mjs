@@ -7,6 +7,7 @@ import { calls, contractError } from './sdk/contract.mjs';
 import { askMessage } from './sdk/buyer.mjs';
 import { isOnward, openAccount } from './sdk/exchange.mjs';
 import { passHash } from './sdk/requests.mjs';
+import { friendbot } from './friendbot.mjs';
 import { pushKey, ring, subscription } from './push.mjs';
 import place from './contract.json' with { type: 'json' };
 
@@ -361,8 +362,7 @@ const refill = (k, need) =>
     if ((await usdcOf(to)) >= need) return;
     // Refunds nobody collects stay on their stubs, so now and then buy more with free test XLM.
     const rich = S.Keypair.random();
-    if (!(await fetch('https://friendbot.stellar.org?addr=' + rich.publicKey())).ok)
-      throw new Say('The demo is out of test money. Try again later.', 503);
+    if (!(await friendbot(rich.publicKey()))) throw new Say('The demo is out of test money. Try again later.', 503);
     await send(rich, [
       S.Operation.pathPaymentStrictSend({
         sendAsset: S.Asset.native(),
@@ -385,8 +385,7 @@ async function fuel() {
       xlm = Number(a.balances.find(b => b.asset_type === 'native').balance);
     if (xlm - (2 + a.subentry_count + a.num_sponsoring - a.num_sponsored) / 2 > 2000) continue;
     const more = S.Keypair.random();
-    if (!(await fetch('https://friendbot.stellar.org?addr=' + more.publicKey())).ok)
-      throw new Error('friendbot is out');
+    if (!(await friendbot(more.publicKey()))) throw new Error('friendbot is out');
     return void (await send(more, [S.Operation.accountMerge({ destination: k.publicKey() })]));
   }
 }
@@ -401,10 +400,7 @@ async function prepare() {
         if (e.response?.status === 404) return null;
         throw e;
       });
-      if (!a) {
-        const r = await fetch('https://friendbot.stellar.org?addr=' + k.publicKey());
-        if (!r.ok) throw new Error('friendbot ' + r.status);
-      }
+      if (!a && !(await friendbot(k.publicKey()))) throw new Error('friendbot is out');
       if (
         [shop, exchange, wallet].includes(k) &&
         !a?.balances.some(b => b.asset_code === 'USDC' && b.asset_issuer === USDC.issuer)

@@ -3,6 +3,7 @@
 import fs from 'fs';
 import crypto from 'crypto';
 import * as S from '@stellar/stellar-sdk';
+import { friendbot } from './friendbot.mjs';
 const out = new URL('.accounts.json', import.meta.url);
 const old = fs.existsSync(out) && JSON.parse(fs.readFileSync(out));
 const wasm = fs.readFileSync(new URL('../contract/target/wasm32v1-none/release/backstub.wasm', import.meta.url));
@@ -15,8 +16,7 @@ const [shop, relay, exchange, wallet] = ['shop', 'relay', 'exchange', 'wallet'].
 if (!old)
   await Promise.all(
     [shop, relay, exchange, wallet].map(async k => {
-      const r = await fetch('https://friendbot.stellar.org?addr=' + k.publicKey());
-      if (!r.ok) throw new Error('friendbot ' + r.status);
+      if (!(await friendbot(k.publicKey()))) throw new Error('friendbot is out');
     }),
   );
 async function send(from, ops, soroban) {
