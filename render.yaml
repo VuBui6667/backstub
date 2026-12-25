@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: backstub
+    runtime: docker
+    plan: free
+    dockerfilePath: ./app/Dockerfile
+    dockerContext: ./app
+    healthCheckPath: /
+    envVars:
+      - key: BACKSTUB_SEED
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "1"

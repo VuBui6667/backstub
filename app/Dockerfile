@@ -1,4 +1,4 @@
-# The demo shop. Pass BACKSTUB_ACCOUNTS (the contents of .accounts.json) at run time.
+# The demo shop. Set BACKSTUB_SEED to any 32 or more random characters at run time.
 FROM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

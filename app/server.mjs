@@ -7,8 +7,14 @@ import * as S from '@stellar/stellar-sdk';
 
 const here = new URL('./', import.meta.url);
 const file = new URL('.accounts.json', here);
-const keys = process.env.BACKSTUB_ACCOUNTS ? JSON.parse(process.env.BACKSTUB_ACCOUNTS) : JSON.parse(fs.readFileSync(file));
-const [shop, relay, exchange, wallet] = ['shop', 'relay', 'exchange', 'wallet'].map(k => S.Keypair.fromSecret(keys[k]));
+// A host only needs one random BACKSTUB_SEED. The test accounts come from it, and
+// the server funds them the first time it starts.
+const seed = process.env.BACKSTUB_SEED;
+if (seed !== undefined && seed.length < 32) throw new Error('BACKSTUB_SEED needs at least 32 random characters.');
+const keys = seed ? null : JSON.parse(process.env.BACKSTUB_ACCOUNTS ?? fs.readFileSync(file));
+const [shop, relay, exchange, wallet] = ['shop', 'relay', 'exchange', 'wallet'].map(k => seed
+  ? S.Keypair.fromRawEd25519Seed(crypto.createHmac('sha256', seed).update('backstub:' + k).digest())
+  : S.Keypair.fromSecret(keys[k]));
 const { contract: CONTRACT } = JSON.parse(fs.readFileSync(new URL('contract.json', here)));
 const NET = S.Networks.TESTNET, PAID = 120_0000000n;
 const USDC = new S.Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
@@ -104,6 +110,20 @@ export const refill = need => inLine('refill', async () => {
   if (!(await fetch('https://friendbot.stellar.org?addr=' + k.publicKey())).ok) throw new Say('The demo shop is out of test money. Try again later.', 503);
   await send(k, [S.Operation.pathPaymentStrictSend({ sendAsset: S.Asset.native(), sendAmount: '9000', destination: shop.publicKey(), destAsset: USDC, destMin: String(need), path: [] })]);
 });
+
+async function prepare() {
+  await Promise.all([shop, relay, exchange, wallet].map(async k => {
+    let a = await horizon.loadAccount(k.publicKey()).catch(e => { if (e.response?.status === 404) return null; throw e; });
+    if (!a) {
+      const r = await fetch('https://friendbot.stellar.org?addr=' + k.publicKey());
+      if (!r.ok) throw new Error('friendbot ' + r.status);
+    }
+    if (k !== relay && !a?.balances.some(b => b.asset_code === 'USDC' && b.asset_issuer === USDC.issuer)) await send(k, [S.Operation.changeTrust({ asset: USDC })]);
+  }));
+  await refill(120);
+}
+let ready;
+const prepared = () => ready ??= prepare().catch(e => { ready = null; console.error('prepare', e); throw new Say('The demo shop is still opening. Try again in a minute.', 503); });
 
 // Someone who isn't Maya makes a real passkey-style signature with their own key.
 function forge(challenge) {
@@ -208,13 +228,15 @@ export const server = http.createServer(async (q, r) => {
     if (q.method === 'GET' && path === '/live.js') return out(200, fs.readFileSync(new URL('dist/live.js', here)), 'text/javascript');
     const name = path.match(/^\/api\/(\w+)$/)?.[1];
     if (q.method !== 'POST' || !Object.hasOwn(api, name ?? '')) return out(404, '{"error":"Not found."}');
-    const ip = (process.env.TRUST_PROXY && q.headers['x-forwarded-for']?.split(',').pop().trim()) || q.socket.remoteAddress, n = (hits.get(ip) ?? 0) + 1;
+    // Easy to fake behind a proxy. It only slows down casual abuse of test money.
+    const ip = (process.env.TRUST_PROXY && q.headers['x-forwarded-for']?.split(',')[0].trim()) || q.socket.remoteAddress, n = (hits.get(ip) ?? 0) + 1;
     hits.set(ip, n);
     if (n > 600) throw new Say('Too many tries. Come back in an hour.', 429);
     let raw = '';
     for await (const c of q) if ((raw += c).length > 20000) throw new Say('Too large.', 413);
     let body;
     try { body = JSON.parse(raw || '{}'); } catch { throw new Say('Bad request.'); }
+    if (name !== 'config') await prepared();
     out(200, JSON.stringify(await api[name](body ?? {})));
   } catch (e) {
     if (!(e instanceof Say)) console.error(path, e);
@@ -223,4 +245,5 @@ export const server = http.createServer(async (q, r) => {
 });
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   server.listen(process.env.PORT ?? 4180, () => console.log('Backstub on http://localhost:' + server.address().port));
+  prepared().then(() => console.log('Accounts ready'), () => {});
 }

@@ -73,10 +73,17 @@ npm start        # http://localhost:4180
 ```
 
 `npm run setup` writes the test accounts' secret keys to `app/.accounts.json`, which git
-ignores. To host the demo, build `app/Dockerfile`, pass that file's contents as
-`BACKSTUB_ACCOUNTS`, and set `TRUST_PROXY=1` if it sits behind a proxy. Passkeys need
-HTTPS everywhere except localhost. Run a single instance, because the server queues its own
-transactions in memory.
+ignores.
+
+### Host it
+
+[`render.yaml`](render.yaml) describes the demo for Render: create a Blueprint from this
+repository and there is nothing to fill in. Anywhere else, build `app/Dockerfile` and set
+`BACKSTUB_SEED` to 32 or more random characters. The server makes and funds its test
+accounts from that seed. Set `TRUST_PROXY=1` behind a proxy.
+
+Passkeys need HTTPS everywhere except localhost. Run a single instance, because the server
+queues its own transactions in memory.
 
 ## Use it from a shop
 
