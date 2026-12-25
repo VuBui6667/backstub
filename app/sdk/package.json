@@ -1,0 +1,25 @@
+{
+  "name": "backstub",
+  "version": "0.1.0",
+  "description": "Refund stubs on Stellar: refunds that only the buyer's passkey can collect",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VuBui6667/backstub.git",
+    "directory": "app/sdk"
+  },
+  "exports": {
+    ".": "./index.mjs",
+    "./buyer": "./buyer.mjs",
+    "./contract": "./contract.mjs",
+    "./exchange": "./exchange.mjs"
+  },
+  "files": [
+    "*.mjs",
+    "!*.test.mjs"
+  ],
+  "peerDependencies": {
+    "@stellar/stellar-sdk": ">=17"
+  }
+}

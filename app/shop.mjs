@@ -3,6 +3,8 @@
 // server.mjs runs it on a computer, worker/ on Cloudflare.
 import crypto from 'node:crypto';
 import * as S from '@stellar/stellar-sdk';
+import { calls, contractError } from './sdk/contract.mjs';
+import { isOnward, openAccount } from './sdk/exchange.mjs';
 import { pushKey, ring, subscription } from './push.mjs';
 import place from './contract.json' with { type: 'json' };
 
@@ -36,7 +38,7 @@ const NET = S.Networks.TESTNET,
 const USDC = new S.Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
 const rpc = new S.rpc.Server('https://soroban-testnet.stellar.org');
 const horizon = new S.Horizon.Server('https://horizon-testnet.stellar.org');
-const contract = new S.Contract(CONTRACT);
+const call = calls(CONTRACT);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 class Say extends Error {
@@ -177,24 +179,21 @@ const CODES = {
   13: 'This stub has changed. Reload the page.',
 };
 function refused(error) {
-  const n = /Error\(Contract, #(\d+)\)/.exec(error)?.[1];
-  const e = new Say(CODES[n] ?? 'The contract refused this.', 422);
-  e.contract = n ? `#${n}` : /Error\(Crypto/.test(error) ? 'signature' : null;
-  if (!e.contract) console.error(error.slice(0, 600));
+  const why = contractError(error);
+  const e = new Say(CODES[why?.number] ?? 'The contract refused this.', 422);
+  e.contract = why && (why.number ? `#${why.number}` : 'signature');
+  if (!why) console.error(error.slice(0, 600));
   return e;
 }
 
 // ---- arguments ----
-const bytes = b => S.nativeToScVal(Buffer.from(b), { type: 'bytes' });
-const i128 = n => S.nativeToScVal(n, { type: 'i128' });
-const addr = a => S.Address.fromString(a).toScVal();
 const hex = (v, n) => {
   if (typeof v !== 'string' || !new RegExp(`^[0-9a-f]{${n * 2}}$`).test(v)) throw new Say('Bad request.');
-  return Buffer.from(v, 'hex');
+  return v;
 };
 const blob = v => {
   if (typeof v !== 'string' || v.length > 4096 || !/^([0-9a-f]{2})+$/.test(v)) throw new Say('Bad request.');
-  return Buffer.from(v, 'hex');
+  return v;
 };
 const amount = v => {
   if (typeof v !== 'string' || !/^[1-9]\d{0,17}$/.test(v)) throw new Say('Bad amount.');
@@ -208,28 +207,15 @@ const account = v => {
   if (typeof v !== 'string' || !S.StrKey.isValidEd25519PublicKey(v)) throw new Say('Bad address.');
   return v;
 };
-const assertion = a =>
-  S.nativeToScVal(
-    { auth_data: a.auth, client_data: a.client, key: a.key, signature: a.sig },
-    {
-      type: {
-        auth_data: ['symbol', 'bytes'],
-        client_data: ['symbol', 'bytes'],
-        key: ['symbol', 'u32'],
-        signature: ['symbol', 'bytes'],
-      },
-    },
-  );
-const signed = s =>
-  assertion({
-    auth: blob(s?.auth),
-    client: blob(s?.client),
-    sig: hex(s?.sig, 64),
-    key: [0, 1, 2].includes(s?.key) ? s.key : 0,
-  });
+const signed = s => ({
+  auth: blob(s?.auth),
+  client: blob(s?.client),
+  sig: hex(s?.sig, 64),
+  key: [0, 1, 2].includes(s?.key) ? s.key : 0,
+});
 
 async function stub(id) {
-  const s = await simulate(contract.call('stub', bytes(id)));
+  const s = await simulate(call.stub({ stub: id }));
   if (s.shop !== shop.publicKey()) throw new Say('That stub belongs to another shop.');
   return s;
 }
@@ -375,9 +361,9 @@ async function forge(challenge) {
   let s = BigInt('0x' + raw.subarray(32).toString('hex'));
   if (s > N / 2n) s = N - s;
   return {
-    auth,
-    client,
-    sig: Buffer.concat([raw.subarray(0, 32), Buffer.from(s.toString(16).padStart(64, '0'), 'hex')]),
+    auth: auth.toString('hex'),
+    client: client.toString('hex'),
+    sig: Buffer.concat([raw.subarray(0, 32), Buffer.from(s.toString(16).padStart(64, '0'), 'hex')]).toString('hex'),
   };
 }
 
@@ -423,15 +409,15 @@ const api = {
     topUp();
     let r;
     try {
-      r = await invoke(contract.call('open', addr(shop.publicKey()), bytes(hash), i128(got), bytes(k)));
+      r = await invoke(call.open({ shop: shop.publicKey(), order: hash, paid: got, key: k }));
     } catch (e) {
       // It may be open already: the answer got lost last time, or another tab was faster.
       // The buyer's browser checks whose it is.
-      const id = Buffer.from(await simulate(contract.call('stub_id', addr(shop.publicKey()), bytes(hash))));
+      const id = Buffer.from(await simulate(call.stubId({ shop: shop.publicKey(), order: hash }))).toString('hex');
       await stub(id).catch(() => {
         throw e;
       });
-      return { id: id.toString('hex'), hash: null };
+      return { id, hash: null };
     }
     return { id: Buffer.from(S.scValToNative(r.result.returnValue)).toString('hex'), hash: r.hash };
   },
@@ -446,7 +432,7 @@ const api = {
       if (await paid()) return { hash: null, already: true };
       if (n <= PAID) await stock(shop, Number(n) / 1e7);
       try {
-        const { hash } = await invoke(contract.call('refund', bytes(sid), i128(n), i128(before)));
+        const { hash } = await invoke(call.refund({ stub: sid, amount: n, refunded: before }));
         tell(id, n);
         return { hash };
       } catch (e) {
@@ -478,16 +464,16 @@ const api = {
       left = s.refunded - s.collected,
       to = relay.publicKey();
     let op;
-    if (kind === 'hi') op = contract.call('refund', bytes(sid), i128(PAID * 10n), i128(s.refunded));
+    if (kind === 'hi') op = call.refund({ stub: sid, amount: PAID * 10n, refunded: s.refunded });
     else if (kind === 'nv') {
       // send it to a staff wallet, with a signature of their own
-      const ask = await simulate(contract.call('collect_challenge', bytes(sid), addr(to), i128(left)));
-      op = contract.call('collect', bytes(sid), addr(to), i128(left), assertion({ ...(await forge(ask)), key: 0 }));
+      const ask = await simulate(call.collectMessage({ stub: sid, to, amount: left }));
+      op = call.collect({ stub: sid, to, amount: left, approval: await forge(ask) });
     } else if (kind === 'em') {
       // add a phone of their own to the stub
-      const phone = bytes(crypto.createECDH('prime256v1').generateKeys());
-      const ask = await simulate(contract.call('add_key_challenge', bytes(sid), phone));
-      op = contract.call('add_key', bytes(sid), phone, assertion({ ...(await forge(ask)), key: 0 }));
+      const key = crypto.createECDH('prime256v1').generateKeys('hex');
+      const ask = await simulate(call.addKeyMessage({ stub: sid, key }));
+      op = call.addKey({ stub: sid, key, approval: await forge(ask) });
     } else throw new Say('Bad request.');
     try {
       await simulate(op);
@@ -499,7 +485,7 @@ const api = {
   },
   async addKey({ id, key, sig }) {
     return {
-      hash: (await invoke(contract.call('add_key', bytes(hex(id, 32)), bytes(hex(key, 65)), signed(sig)))).hash,
+      hash: (await invoke(call.addKey({ stub: hex(id, 32), key: hex(key, 65), approval: signed(sig) }))).hash,
     };
   },
   // `next` is the buyer's second hop to an exchange, signed before the stub pays
@@ -507,7 +493,9 @@ const api = {
   async collect({ id, to, amount: a, sig, next, close }) {
     const then = next === undefined ? null : onward(next, close);
     if (then && then.source !== to) throw new Say('Bad request.');
-    const r = await invoke(contract.call('collect', bytes(hex(id, 32)), addr(payee(to)), i128(amount(a)), signed(sig)));
+    const r = await invoke(
+      call.collect({ stub: hex(id, 32), to: payee(to), amount: amount(a), approval: signed(sig) }),
+    );
     return then ? finish(then) : { hash: r.hash };
   },
   // A one-time account that carries the memo to an exchange. The buyer's browser
@@ -543,7 +531,7 @@ const api = {
     if (!left) throw new Say('There’s nothing left on this stub.', 422);
     if (
       sig !== undefined &&
-      !(await approved(s, await simulate(contract.call('collect_challenge', bytes(sid), addr(h), i128(left))), sig))
+      !(await approved(s, await simulate(call.collectMessage({ stub: sid, to: h, amount: left })), sig))
     )
       throw new Say(CODES[7], 422);
     const tries = sig === undefined ? id + ' early' : id;
@@ -590,22 +578,9 @@ async function received(hash, memo) {
 /** Checks what a one-time account signed: a USDC payment, and closing itself into the relay. */
 function onward(xdr, close) {
   const pay = xdr === undefined ? null : parse(xdr),
-    shut = parse(close),
-    source = shut.source;
-  const own = t => t.source === source && t.operations.every(o => !o.source);
-  const [p] = pay?.operations ?? [],
-    [drop, merge] = shut.operations;
-  if (
-    source === relay.publicKey() ||
-    !own(shut) ||
-    shut.operations.length !== 2 ||
-    drop.type !== 'changeTrust' ||
-    merge.type !== 'accountMerge' ||
-    merge.destination !== relay.publicKey() ||
-    (pay && (!own(pay) || pay.operations.length !== 1 || p.type !== 'payment' || !p.asset.equals(USDC)))
-  )
-    throw new Say('Bad request.');
-  return { source, pay, shut };
+    shut = parse(close);
+  if (!isOnward({ pay, close: shut }, { relay: relay.publicKey(), asset: USDC })) throw new Say('Bad request.');
+  return { source: shut.source, pay, shut };
 }
 /** Pays the network fee for the payment, then closes the account behind it. */
 async function finish({ pay, shut }) {
@@ -630,9 +605,7 @@ let turn = 0;
 const hops = new Map(); // one-time accounts per stub, this hour
 /** The contract checks this again, and more strictly, before any money moves. */
 async function approved(s, ask, sig) {
-  const auth = blob(sig?.auth),
-    client = blob(sig?.client),
-    raw = hex(sig?.sig, 64),
+  const [auth, client, raw] = [blob(sig?.auth), blob(sig?.client), hex(sig?.sig, 64)].map(x => Buffer.from(x, 'hex')),
     key = s.keys[sig.key];
   let said;
   try {
@@ -648,12 +621,7 @@ async function approved(s, ask, sig) {
     !!pub && subtle.verify(how, pub, raw, Buffer.concat([auth, crypto.createHash('sha256').update(client).digest()]))
   );
 }
-const hopOps = h => [
-  S.Operation.beginSponsoringFutureReserves({ source: relay.publicKey(), sponsoredId: h }),
-  S.Operation.createAccount({ source: relay.publicKey(), destination: h, startingBalance: '0' }),
-  S.Operation.changeTrust({ source: h, asset: USDC }),
-  S.Operation.endSponsoringFutureReserves({ source: h }),
-];
+const hopOps = h => openAccount({ relay: relay.publicKey(), account: h, asset: USDC });
 function parse(xdr) {
   if (typeof xdr !== 'string' || xdr.length > 8000) throw new Say('Bad request.');
   try {

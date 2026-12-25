@@ -105,7 +105,14 @@ own recommendation for contract accounts, but the exchange has to support it.
 
 ## Use it from a shop
 
-The shop makes two contract calls. [`app/shop.mjs`](app/shop.mjs) shows both.
+The [`backstub` package](app/sdk) has the code for the shop's server and the buyer's browser. The demo runs on it.
+
+```js
+const { stub } = await shop.open({ order: paymentHash, paid: 120_0000000n, key: passkey.key });
+await shop.refund({ stub, amount: 60_0000000n, refunded: 0n });
+```
+
+Underneath, the shop makes two contract calls:
 
 | When | Call |
 |---|---|
@@ -215,6 +222,7 @@ a lost first device. The server tests send a notification through Mozilla's real
 |---|---|
 | `contract/` | The Soroban contract and its tests |
 | `app/` | The demo: page, buyer's browser code, shop server |
+| `app/sdk/` | The package for shops: open, refund, approve, collect |
 | `proof/` | The test of the two routes to an exchange |
 | `video/` | The source of the demo video |
 | `docs/` | The pictures on this page |

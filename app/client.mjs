@@ -8,15 +8,15 @@ import {
   Asset,
   Contract,
   Keypair,
-  Memo,
   Networks,
-  Operation,
   StrKey,
   TransactionBuilder,
   nativeToScVal,
   rpc,
   scValToNative,
 } from '@stellar/stellar-sdk';
+import { addKeyMessage, approve, collectMessage, createPasskey } from './sdk/buyer.mjs';
+import { onward } from './sdk/exchange.mjs';
 import { contract as CONTRACT } from './contract.json';
 
 const NET = Networks.TESTNET;
@@ -26,24 +26,6 @@ const HZ = 'https://horizon-testnet.stellar.org';
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const un = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
-const join = (...p) => {
-  const o = new Uint8Array(p.reduce((n, x) => n + x.length, 0));
-  let i = 0;
-  for (const x of p) {
-    o.set(x, i);
-    i += x.length;
-  }
-  return o;
-};
-const sha = async b => new Uint8Array(await crypto.subtle.digest('SHA-256', b));
-const big = (n, len) => {
-  const o = new Uint8Array(len);
-  for (let i = len - 1; i >= 0; i--) {
-    o[i] = Number(n & 255n);
-    n >>= 8n;
-  }
-  return o;
-};
 
 // What this browser knows, stub by stub. Each tab works on the stub in its address,
 // so two tabs never mix. Until a stub is open, the draft holds its new passkey.
@@ -120,61 +102,8 @@ async function readStub(id) {
   const s = scValToNative(r.result.retval);
   return { ...s, keys: s.keys.map(hex) };
 }
-/** Asks one of the buyer's passkeys to sign, and says which one did. */
-async function approve(challenge, s) {
-  // On a spare device this list is empty, and the device offers what it has.
-  const mine = (load().creds ?? []).filter(c => s.keys.includes(c.key));
-  const a = await navigator.credentials
-    .get({
-      publicKey: {
-        challenge,
-        allowCredentials: mine.map(c => ({ type: 'public-key', id: un(c.id) })),
-        userVerification: 'required',
-      },
-    })
-    .catch(e => {
-      throw asked(e);
-    });
-  const auth = new Uint8Array(a.response.authenticatorData),
-    client = new Uint8Array(a.response.clientDataJSON),
-    sig = rawSig(new Uint8Array(a.response.signature));
-  const signed = join(auth, await sha(client));
-  for (const [key, k] of s.keys.entries()) {
-    const pub = await crypto.subtle
-      .importKey('raw', un(k), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
-      .catch(() => null);
-    if (pub && (await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, un(sig), signed)))
-      return { key, auth: hex(auth), client: hex(client), sig };
-  }
-  throw new Error('That passkey isn’t on this stub.');
-}
-async function newPasskey(name, known = []) {
-  if (!self.PublicKeyCredential) throw new Error('This browser doesn’t support passkeys.');
-  const c = await navigator.credentials
-    .create({
-      publicKey: {
-        rp: { name: 'Backstub' },
-        user: { id: crypto.getRandomValues(new Uint8Array(16)), name, displayName: name },
-        challenge: crypto.getRandomValues(new Uint8Array(32)),
-        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-        excludeCredentials: known.map(k => ({ type: 'public-key', id: un(k.id) })),
-        authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
-      },
-    })
-    .catch(e => {
-      throw e?.name === 'InvalidStateError'
-        ? new Error('That device is already on this stub. Pick another one.')
-        : asked(e);
-    });
-  const spki = c.response.getPublicKey?.();
-  if (!spki || c.response.getPublicKeyAlgorithm() !== -7)
-    throw new Error('This device made a type of passkey we can’t use.');
-  return { id: hex(c.rawId), key: hex(spki).slice(-130) };
-}
-const message = async (tag, s, id, ...rest) =>
-  sha(
-    join(enc.encode(tag), await sha(enc.encode(NET)), enc.encode(CONTRACT), un(id), big(BigInt(s.nonce), 4), ...rest),
-  );
+const place = (stub, s) => ({ contract: CONTRACT, networkPassphrase: NET, stub, nonce: s.nonce });
+const sign = (ask, s) => approve(ask, { keys: s.keys, passkeys: load().creds ?? [] });
 const usdc = a => a?.balances.find(b => b.asset_code === 'USDC' && b.asset_issuer === USDC.issuer)?.balance;
 
 // Refunds on their way to an exchange. Each has a one-time account whose key is
@@ -184,8 +113,6 @@ const TK = 'backstub-trips';
 const trips = () => read(TK, []);
 const saveTrip = t => localStorage.setItem(TK, JSON.stringify([...trips().filter(x => x.key !== t.key), t]));
 const dropTrip = t => localStorage.setItem(TK, JSON.stringify(trips().filter(x => x.key !== t.key)));
-
-const asked = e => (e?.name === 'NotAllowedError' ? new Error('Not approved. Try again when you’re ready.') : e);
 
 const PAIDLOG = p => ['Paid from an exchange account', 0, p.hash];
 const live = {
@@ -267,10 +194,10 @@ const live = {
         }
         const has = units(a);
         if (has < BigInt(t.amount) && !t.done && !old) continue; // the stub may be paying right now
-        const next = { ...t, ...onward(hop, a, { addr: t.addr, memo: t.memo, amount: has }, await config(), t.sent) };
-        saveTrip(next);
-        await post('forward', { xdr: next.xdr, close: next.close });
-        saveTrip({ ...next, done: 1 });
+        const again = { ...t, ...next(hop, a, { addr: t.addr, memo: t.memo, amount: has }, await config(), t.sent) };
+        saveTrip(again);
+        await post('forward', { xdr: again.xdr, close: again.close });
+        saveTrip({ ...again, done: 1 });
       } catch {
         /* tidy tries again, and so does the next visit */
       }
@@ -293,7 +220,7 @@ const live = {
       stub = cur;
     if (!creds) {
       say('Confirm on your device.');
-      creds = [await newPasskey('Lumen Goods, order 1042')];
+      creds = [await createPasskey({ name: 'Lumen Goods, order 1042' })];
       save({ creds });
     }
     say('Opening the stub on Stellar…');
@@ -320,13 +247,13 @@ const live = {
     let extra = load().extra;
     if (!extra) {
       say('Pick your other device.');
-      extra = await newPasskey('Lumen Goods, order 1042 (spare)', creds);
+      extra = await createPasskey({ name: 'Lumen Goods, order 1042 (spare)', known: creds });
       save({ extra });
     }
     const s = await readStub(stub);
     if (!s.keys.includes(extra.key)) {
       say('Now approve it with the first one.');
-      const sig = await approve(await message('backstub:add_key:v1', s, stub, un(extra.key)), s);
+      const sig = await sign(await addKeyMessage({ ...place(stub, s), key: extra.key }), s);
       say('Adding it on Stellar…');
       const { hash } = await post('addKey', { id: stub, key: extra.key, sig });
       save({ creds: [...creds, extra], extra: null });
@@ -399,9 +326,9 @@ const live = {
     if (early?.stub !== stub || Date.now() - early.at > 3e5) early = null;
     const hop = memo ? (early?.hop ?? Keypair.random()) : null,
       to = hop?.publicKey() ?? addr;
-    const ask = await message('backstub:collect:v1', s, stub, big(left, 16), enc.encode(to));
+    const ask = await collectMessage({ ...place(stub, s), to, amount: left });
     say('Approve on your device.');
-    const sig = await approve(ask, s);
+    const sig = await sign(ask, s);
     if (!hop) {
       const trip = { stub, addr, base: String(s.collected), amount: String(left), at: Date.now() };
       save({ trip });
@@ -423,7 +350,7 @@ const live = {
     // Closing the account is a second transaction: money sent here by a stranger
     // can hold up the closing, but not the payment.
     const t = {
-      ...onward(hop, there, { addr, memo, amount: left }, c),
+      ...next(hop, there, { addr, memo, amount: left }, c),
       stub,
       base: String(s.collected),
       amount: String(left),
@@ -468,7 +395,7 @@ const live = {
       if (!has) throw new Error('Stellar didn’t answer. Try again.');
       // Signed afresh for whatever is there now: a payment that failed can't be sent again.
       if (has < BigInt(t.amount)) throw new Error('Stellar didn’t answer. Try again.');
-      t = { ...t, ...onward(hop, a, { addr, memo, amount: has }, c, t.sent) };
+      t = { ...t, ...next(hop, a, { addr, memo, amount: has }, c, t.sent) };
       saveTrip(t);
       save({ trip: t });
       try {
@@ -587,24 +514,17 @@ function arrived(t, { hash, addr, memo }) {
   return { hash, addr, memo };
 }
 
-function onward(hop, account, { addr, memo, amount }, c, before = []) {
-  const n = amount.toString().padStart(8, '0'),
-    from = new Account(account.id, account.sequence);
-  const tx = (ops, note) => {
-    const b = new TransactionBuilder(from, { fee: '100', networkPassphrase: NET }).setTimeout(0);
-    ops.forEach(o => b.addOperation(o));
-    if (note) b.addMemo(Memo.text(note));
-    const t = b.build();
-    t.sign(hop);
-    return t;
-  };
-  const pay = amount
-    ? tx([Operation.payment({ destination: addr, asset: USDC, amount: n.slice(0, -7) + '.' + n.slice(-7) })], memo)
-    : null;
-  const close = tx([
-    Operation.changeTrust({ asset: USDC, limit: '0' }),
-    Operation.accountMerge({ destination: c.relay }),
-  ]);
+function next(hop, account, { addr, memo, amount }, c, before = []) {
+  const { pay, close } = onward({
+    key: hop,
+    sequence: account.sequence,
+    to: addr,
+    memo,
+    amount,
+    asset: USDC,
+    relay: c.relay,
+    networkPassphrase: NET,
+  });
   return {
     key: hop.secret(),
     addr,
@@ -614,19 +534,6 @@ function onward(hop, account, { addr, memo, amount }, c, before = []) {
     sent: pay ? [{ hash: hex(pay.hash()), addr, memo }, ...before] : before,
     at: Date.now(),
   };
-}
-
-function rawSig(der) {
-  const N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
-    out = [];
-  let i = 2;
-  for (let k = 0; k < 2; k++) {
-    const len = der[i + 1];
-    out.push(BigInt('0x' + hex(der.slice(i + 2, i + 2 + len))));
-    i += 2 + len;
-  }
-  if (out[1] > N / 2n) out[1] = N - out[1];
-  return out.map(v => v.toString(16).padStart(64, '0')).join('');
 }
 
 self.liveReady(live);
