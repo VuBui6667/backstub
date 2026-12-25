@@ -58,7 +58,7 @@ async function readStub(id) {
 /** Asks one of the buyer's passkeys to sign, and says which one did. */
 async function approve(challenge, s) {
   // On a spare device this list is empty, and the device offers what it has.
-  const mine = load().creds.filter(c => s.keys.includes(c.key));
+  const mine = (load().creds ?? []).filter(c => s.keys.includes(c.key));
   const a = await navigator.credentials.get({ publicKey: { challenge, allowCredentials: mine.map(c => ({ type: 'public-key', id: un(c.id) })), userVerification: 'required' } }).catch(e => { throw asked(e); });
   const auth = new Uint8Array(a.response.authenticatorData), client = new Uint8Array(a.response.clientDataJSON), sig = rawSig(new Uint8Array(a.response.signature));
   const signed = join(auth, await sha(client));
@@ -171,7 +171,7 @@ const live = {
 
   /** A second device, approved by the first, so losing one doesn't matter. */
   async spare(say) {
-    const { creds } = load(), stub = cur;
+    const { creds = [] } = load(), stub = cur;
     let extra = load().extra;
     if (!extra) {
       say('Pick your other device.');

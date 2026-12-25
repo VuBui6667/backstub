@@ -105,7 +105,8 @@ try {
     // A stranger with the link gets nowhere.
     const thief = await person(); await thief.device('internal');
     await thief.p.goto(link); await thief.h1('A refund is waiting'); await thief.collect('wa');
-    await thief.p.locator('.sheet .err').waitFor({ timeout: 70000 }); say('stranger with the link:', await thief.p.locator('.sheet .err').innerText());
+    await thief.p.locator('.sheet .err').waitFor({ timeout: 70000 }); const no = await thief.p.locator('.sheet .err').innerText(); say('stranger with the link:', no);
+    if (!/^(Not approved|That passkey isn’t on this stub)/.test(no)) throw new Error('refused for the wrong reason');
     await me.ctx.close(); say('first device gone, browser data too');
 
     // Only the spare and the link are left.
