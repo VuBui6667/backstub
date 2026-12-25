@@ -39,6 +39,7 @@ the service changes the address. A stub has no address to change.
 | Refund the address that paid, and let the buyer ask the exchange for it | BVNK says the money lands in "the exchange's pooled account", and the buyer "must submit the transaction hash to their exchange". The buyer has to know that, and the exchange has to help. |
 | Ask for a refund address at checkout, as in Circle's [Refund Protocol](https://www.circle.com/blog/refund-protocol-non-custodial-dispute-resolution-for-stablecoin-payments) | Circle says this "may be more difficult than it seems", because the customer may not have a wallet of their own. A passkey needs neither a wallet nor an address. |
 | Send the refund to a passkey wallet, as the [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/embedded-wallets) can | Those wallets "cannot send directly to exchanges". A stub can, with the memo. |
+| Send USDC in a link, as [Ramp Network](https://rampnetwork.com/blog/send-usdc-without-wallet-address) does on Stellar | The buyer has to install Ramp's app to take the money, and has 7 days. A stub opens in the browser and pays an exchange. |
 | Use Stellar's claimable balances | They need the buyer's account up front, and an exchange customer doesn't have one. |
 
 **Why a contract, and not a passkey check on the shop's server?** Because the server is what an

@@ -102,13 +102,16 @@ export function backstub({
      * What a payment brought to the shop, read from Stellar. Zero if it was for somebody else.
      * With `memo`, also zero if the payment came with another one.
      */
-    async received({ payment, asset, memo, horizonUrl = 'https://horizon-testnet.stellar.org' }) {
+    async received({ horizonUrl = 'https://horizon-testnet.stellar.org', ...which }) {
+      const { payment, asset, memo } = which;
+      // An order without its memo must not count as one that needs none.
+      if ('memo' in which && !String(memo ?? '')) throw new Error('The memo is empty. Leave it out to accept any.');
       const r = await fetch(`${horizonUrl}/transactions/${payment}/payments?limit=200&join=transactions`);
       if (r.status === 404 || r.status === 400) return 0n;
       if (!r.ok) throw new Error('Stellar didn’t answer. Try again.');
       return (await r.json())._embedded.records
         .filter(p => p.transaction_successful && p.to === shop.publicKey())
-        .filter(p => memo === undefined || p.transaction.memo === String(memo))
+        .filter(p => !('memo' in which) || p.transaction.memo === String(memo))
         .filter(p => p.asset_code === asset.code && p.asset_issuer === asset.issuer)
         .reduce((n, p) => n + BigInt(p.amount.replace('.', '')), 0n);
     },

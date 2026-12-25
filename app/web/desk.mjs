@@ -39,6 +39,7 @@ import {
   time,
   units,
   usdc,
+  noAmount,
 } from './ui.mjs';
 
 const $ = id => document.getElementById(id),
@@ -724,7 +725,7 @@ const acts = {
   async create() {
     const asks = units(S.dlg.amount),
       name = S.dlg.name.trim();
-    if (!asks) throw new Error('Enter an amount above 0.');
+    if (!asks) throw new Error(noAmount(S.dlg.amount));
     if (!name) throw new Error('Give the order a name.');
     const o = {
       token: random(),

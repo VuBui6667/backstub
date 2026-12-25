@@ -38,6 +38,7 @@ import {
   whole,
   holdsMemo,
   wrongAddress,
+  noAmount,
 } from './ui.mjs';
 
 const root = document.getElementById('a'),
@@ -370,7 +371,7 @@ const acts = {
   async send() {
     const n = units(S.amount),
       left = S.s.paid - S.s.refunded;
-    if (!n) throw new Error('Enter an amount above 0.');
+    if (!n) throw new Error(noAmount(S.amount));
     if (n > left) throw new Error(`You can ask for up to ${usdc(left)} USDC.`);
     if (!S.reason) throw new Error('Pick what happened.');
     await request(n, S.reason, S.note.trim());

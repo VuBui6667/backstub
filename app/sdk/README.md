@@ -76,8 +76,18 @@ await notifyBuyer(stub);
 ```
 
 `refunded` is what was refunded before this one. It's how the contract tells a repeat from a second
-refund: a repeat is refused with `AlreadyRefunded`, which means the first one went through. Don't read it
-again for a retry, or the same refund can be paid twice.
+refund. Don't read it again for a retry, or the same refund can be paid twice.
+
+A repeat is refused with `AlreadyRefunded`. That says the total has moved, not who moved it, so check
+before you mark this one as paid:
+
+```js
+const now = (await stubs.read(stub)).refunded;
+const paid = now === refunded + amount; // this refund went through
+```
+
+Let each stub have one refund waiting at a time. If two people decide on one at once, only the first
+goes through, and the second has to be decided again.
 
 **4. When a buyer asks for a refund.** They can do it on their stub's page, or from a button in your app:
 

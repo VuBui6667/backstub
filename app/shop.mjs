@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import * as S from '@stellar/stellar-sdk';
 import { calls, contractError } from './sdk/contract.mjs';
-import { askMessage, watchMessage } from './sdk/buyer.mjs';
+import { askMessage, collectMessage, watchMessage } from './sdk/buyer.mjs';
 import { isOnward, openAccount } from './sdk/exchange.mjs';
 import { passHash } from './sdk/requests.mjs';
 import { friendbot } from './friendbot.mjs';
@@ -297,9 +297,11 @@ export async function remind(now = Date.now()) {
 }
 const warn = now =>
   inLine('due', async () => {
+    // A few at a time, for the same reason as in carry. The next alarm takes the rest.
     const all = (await book.get('due')) ?? [],
-      rest = all.filter(d => d[1] > now);
-    for (const [id] of all.filter(d => d[1] <= now))
+      ready = all.filter(d => d[1] <= now).slice(0, 8),
+      rest = all.filter(d => !ready.includes(d));
+    for (const [id, , tries = 0] of ready)
       try {
         const s = await anyStub(id);
         // A later refund starts the 90 days again, and has a place on this list by itself.
@@ -307,6 +309,7 @@ const warn = now =>
           await tell(id, { amount: (Number(s.refunded - s.collected) / 1e7).toFixed(2), left: 7 });
       } catch (e) {
         console.error('remind', e.message);
+        if (tries < 5) rest.push([id, now + 36e5, tries + 1]);
       }
     await book.put('due', rest);
   });
@@ -321,14 +324,25 @@ const bump = inner => {
 };
 const changeTrips = job =>
   inLine('trips', async () => {
-    await book.put('trips', job((await book.get('trips')) ?? []).slice(-500));
+    await book.put('trips', job((await book.get('trips')) ?? []));
   });
-async function keepTrip({ source, pay, shut }) {
+/**
+ * Only for trips that the one-time account signed, and that a buyer approved or the relay opened that
+ * account for. Nothing already on the list makes room for a new one: a trip without a place still goes
+ * out now, and the buyer's browser looks after it.
+ */
+async function keepTrip({ source, pay, shut }, stub) {
   const at = Date.now(),
-    t = { source, at, next: at + 45000, tries: 0, pay: pay.toXDR(), shut: shut.toXDR() };
-  await changeTrips(all => [...all.filter(x => x.source !== source), t]);
+    t = { source, stub, at, next: at + 45000, tries: 0, pay: pay.toXDR(), shut: shut.toXDR() };
+  let had;
+  await changeTrips(all => {
+    had = all.some(x => x.source === source);
+    const rest = all.filter(x => x.source !== source),
+      full = !had && (rest.length >= 500 || (stub && rest.filter(x => x.stub === stub).length >= 3));
+    return full ? all : [...rest, t];
+  });
   await rouse();
-  return () => changeTrips(all => all.filter(x => x.source !== source || x.at !== at));
+  return async () => had || changeTrips(all => all.filter(x => x.source !== source || x.at !== at));
 }
 /** Sends whatever comes next for one trip. False once there's nothing left to do. */
 async function onTheWay(t, now) {
@@ -780,13 +794,16 @@ const api = {
       mine = !!(s && sig) && (await approved(s, await watchMessage(where), sig));
     if (sig && !mine) throw new Say('Only a device on this stub can do that.', 422);
     await inLine('watch' + what, async () => {
-      const all = ((await book.get('watch:' + what)) ?? []).filter(x => x.endpoint !== d.endpoint);
+      const before = (await book.get('watch:' + what)) ?? [],
+        all = before.filter(x => x.endpoint !== d.endpoint),
+        proven = mine || before.some(x => x.endpoint === d.endpoint && x.mine);
       if (all.length >= 5 && !off) {
         if (!mine) throw new Say('Enough devices already get these notifications.', id ? 423 : 422);
-        const unsigned = all.findIndex(x => !x.mine);
+        // The latest unsigned one goes, because the buyer's own first device was probably early.
+        const unsigned = all.findLastIndex(x => !x.mine);
         all.splice(Math.max(unsigned, 0), 1);
       }
-      await book.put('watch:' + what, off ? all : [...all, { ...d, ...(mine && { mine }) }]);
+      await book.put('watch:' + what, off ? all : [...all, { ...d, ...(proven && { mine: true }) }]);
     });
     if (s && s.refunded > s.collected && !off) await later(id, s);
     return {};
@@ -801,8 +818,16 @@ const api = {
   async collect({ id, to, amount: a, sig, next, close }) {
     const then = next === undefined ? null : onward(next, close);
     if (then && then.source !== to) throw new Say('Bad request.');
-    const op = call.collect({ stub: hex(id, 32), to: payee(to), amount: amount(a), approval: signed(sig) }),
-      forget = then?.pay && (await keepTrip(then));
+    const sid = hex(id, 32),
+      op = call.collect({ stub: sid, to: payee(to), amount: amount(a), approval: signed(sig) });
+    let forget;
+    if (then?.pay) {
+      // Only what a buyer approved gets a place on the list of trips to finish.
+      const s = await anyStub(sid),
+        ask = { contract: CONTRACT, networkPassphrase: NET, stub: sid, nonce: s.nonce, to, amount: a };
+      if (!(await approved(s, await collectMessage(ask), sig))) throw new Say(CODES[7], 422);
+      forget = await keepTrip(then, sid);
+    }
     const r = await invoke(op).catch(async e => {
       // The contract said no, so this trip never started.
       if (e.code === 422) await forget?.();
@@ -848,22 +873,23 @@ const api = {
       throw new Say(CODES[7], 422);
     const tries = sig === undefined ? id + ' early' : id;
     if (hops.get(tries) >= (sig === undefined ? 3 : 8)) throw new Say('Too many tries. Come back in an hour.', 429);
-    // Stub IDs are public, so the unsigned ones also have a limit for all stubs together. Past it,
-    // a buyer only waits a little longer: the page asks again once their passkey has signed.
-    if (sig === undefined && hops.get('early') >= 60) throw new Say('Too many tries. Come back in an hour.', 429);
     // Counted before anything is awaited, so asking many times at once doesn't help.
     hops.set(tries, (hops.get(tries) ?? 0) + 1);
-    if (sig === undefined) hops.set('early', (hops.get('early') ?? 0) + 1);
-    topUp();
-    return inLine(lane.publicKey(), async () => {
-      theirs.sign(relay, lane);
-      const { hash, result } = await push(theirs);
-      return { hash, ledger: result.ledger };
-    }).catch(e => {
-      hops.set(tries, hops.get(tries) - 1);
-      if (sig === undefined) hops.set('early', hops.get('early') - 1);
+    let back;
+    try {
+      if (sig === undefined) back = await takeEarly();
+      topUp();
+      return await inLine(lane.publicKey(), async () => {
+        theirs.sign(relay, lane);
+        const { hash, result } = await push(theirs);
+        return { hash, ledger: result.ledger };
+      });
+    } catch (e) {
+      // The counts may have started again since, with a new hour.
+      hops.set(tries, Math.max(0, (hops.get(tries) ?? 0) - 1));
+      await back?.();
       throw e;
-    });
+    }
   },
   async forward({ xdr, close }) {
     const then = onward(xdr, close),
@@ -893,11 +919,35 @@ async function received(hash, memo) {
   if (said !== memo || !sum) throw new Say('That payment isn’t for this order.', 422);
   return sum;
 }
+// Stub IDs are public, so unsigned one-time accounts also have a limit for all stubs together. Past it,
+// a buyer only waits a little longer: the page asks again once their passkey has signed.
+async function takeEarly() {
+  const now = Math.floor(Date.now() / 36e5);
+  const change = by =>
+    inLine('early', async () => {
+      const e = await book.get('early'),
+        n = e?.hour === now ? e.n : 0;
+      if (by > 0 && n >= 60) throw new Say('Too many tries. Come back in an hour.', 429);
+      if (by > 0 || e?.hour === now) await book.put('early', { hour: now, n: Math.max(0, n + by) });
+    });
+  await change(1);
+  return () => change(-1);
+}
+/** Whether the account that a transaction comes from signed it. */
+function own(t) {
+  try {
+    const key = S.Keypair.fromPublicKey(t.source);
+    return t.signatures.some(d => key.verify(t.hash(), d.signature.value));
+  } catch {
+    return false;
+  }
+}
 /** Checks what a one-time account signed: a USDC payment, and closing itself into the relay. */
 function onward(xdr, close) {
   const pay = xdr === undefined ? null : parse(xdr),
     shut = parse(close);
   if (!isOnward({ pay, close: shut }, { relay: relay.publicKey(), asset: USDC })) throw new Say('Bad request.');
+  if (![pay, shut].every(t => !t || own(t))) throw new Say('Bad request.');
   return { source: shut.source, pay, shut };
 }
 /** Pays the network fee for the payment, then closes the account behind it. */

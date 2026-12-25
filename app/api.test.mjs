@@ -254,6 +254,7 @@ test('another app’s stub can use the relay, but only that app refunds it', { t
     k = key();
   assert.equal(await app.received({ payment, asset: USDC }), 5_0000000n);
   assert.equal(await app.received({ payment, asset: USDC, memo: '777' }), 0n, 'another order’s memo');
+  await assert.rejects(app.received({ payment, asset: USDC, memo: undefined }), /memo is empty/);
   const stranger = backstub({ contract, shop: S.Keypair.random() });
   assert.equal(await stranger.received({ payment, asset: USDC }), 0n);
 
@@ -572,6 +573,23 @@ test('the money still reaches the exchange when the first try fails and the buye
   }
   assert.equal(refused, 3);
   assert.equal(await got(), '5.0000000', 'half way');
+  // A stranger knows that account's address. Without its key they can't touch what's kept for it.
+  const forged = [
+    S.Operation.payment({ destination: conf.wallet, asset: USDC, amount: '5' }),
+    [S.Operation.changeTrust({ asset: USDC, limit: '0' }), S.Operation.accountMerge({ destination: conf.relay })],
+  ].map(ops => {
+    const b = new S.TransactionBuilder(new S.Account(to, '0'), { fee: '100', networkPassphrase: NET }).setTimeout(0);
+    [ops].flat().forEach(o => b.addOperation(o));
+    return b.build().toXDR();
+  });
+  const junk = { auth: '00', client: '00', sig: '00'.repeat(64), key: 0 },
+    try2 = { id: stub, to, amount: '50000000', sig: junk };
+  assert.equal((await post('collect', { ...try2, next: forged[0], close: forged[1] })).status, 400);
+  assert.equal((await post('forward', { xdr: forged[0], close: forged[1] })).status, 400);
+  // Nor can they with the buyer's own transactions, or by sending the buyer's approval again.
+  const theirs = { next: next.toXDR(), close: close.toXDR() };
+  assert.equal((await post('collect', { ...try2, ...theirs })).status, 422);
+  assert.equal((await post('collect', { ...try2, ...theirs, sig: mine.sign(ask) })).status, 422);
   // Nobody comes back. Only the alarm rings.
   let when = Date.now() + 60000,
     now;

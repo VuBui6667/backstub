@@ -73,6 +73,9 @@ export const units = (text, digits = 7) => {
   const [a, b = ''] = t.split('.');
   return BigInt(a + b.padEnd(7, '0')) || null;
 };
+/** What to say when units() finds nothing. */
+export const noAmount = text =>
+  /^\s*[\d,]{11,}(\.\d*)?\s*$/.test(text) ? 'That amount is too large.' : 'Enter an amount above 0.';
 export const short = a => a.slice(0, 4) + '…' + a.slice(-4);
 /** Every character, in groups of four, so two addresses can be compared. */
 export const whole = a => {
