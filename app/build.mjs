@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { build } from 'esbuild';
 for (const d of ['dist', 'pages/site']) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d); }
 await build({ entryPoints: ['client.mjs'], bundle: true, minify: true, format: 'esm', outfile: 'dist/live.js' });
-const v = crypto.createHash('sha256').update(fs.readFileSync('dist/live.js')).digest('hex').slice(0, 12);
+const v = crypto.createHash('sha256').update(fs.readFileSync('dist/live.js')).digest('hex').slice(0, 16);
 const page = fs.readFileSync('index.html', 'utf8');
 const live = page.replace('<script>\n{', `<script>self.live=1</script><script type="module" src="live.js?v=${v}"></script>\n<script>\n{`);
 if (live === page) throw new Error('index.html changed: no place for live.js');
