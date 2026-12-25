@@ -327,12 +327,16 @@ try {
       }
       await buyer.locator('[data-a=test]').click();
       await h1(buyer, 'Paid. The seller opens');
+      // The desk may still show the short amount here. The stub has to cover all of it anyway.
+      if (mode === 'link') await tap('open');
       await shot(buyer, 'paid');
-      await det('Open the stub');
-      await shot(p, 'openpaid');
-      await tap('order');
-      await tap('open');
-      await det('ready if you need to refund');
+      if (mode !== 'link') {
+        await det('Open the stub');
+        await shot(p, 'openpaid');
+        await tap('order');
+        await tap('open');
+      }
+      await det(/20\.00\s*USDC\s*paid, and ready if you need to refund/);
       await h1(buyer, 'No refund yet');
       say('paid through the link, and the stub is open');
       if (mode === 'wallet') {

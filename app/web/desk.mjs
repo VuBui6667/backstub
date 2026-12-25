@@ -765,8 +765,10 @@ const acts = {
     S.copied = 'page';
   },
   async open(v) {
-    const o = by(v),
-      all = came(o);
+    const o = by(v);
+    // The rest may have come in since the screen was drawn. The stub has to cover it too.
+    if (o.asks) S.pays = (await payments(me.address, { limit: 200 })).list;
+    const all = came(o);
     // The first payment's hash names the stub. Anything that came with it counts as paid.
     const order = o.asks ? (o.order ??= all[0].hash) : o.payment,
       paid = o.asks ? sum(all) : BigInt(o.paid);
