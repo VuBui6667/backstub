@@ -46,13 +46,13 @@ const paid = await stubs.received({
     browser: `import { saveStub } from 'backstub/checkout';
 
 const { key } = await saveStub({
-  name: 'Kettle', paid,
+  name: 'Slow Tides', paid,
 });`,
     server: `const { stub } = await stubs.open({
   order: payment, paid, key,
 });`,
     async run() {
-      S.key ??= (await saveStub({ name: 'Kettle, order 77', paid: S.paid, site })).key;
+      S.key ??= (await saveStub({ name: 'Slow Tides, order 77', paid: S.paid, site })).key;
       const { stub, hash } = await S.stubs.open({ order: S.payment, paid: S.paid, key: S.key });
       S.stub = stub;
       return `Stub opened. <a href="${TX + hash}">See it on Stellar</a>`;
@@ -70,14 +70,14 @@ await requestRefund({ stub });`,
 // or say no, and why
 await stubs.decline({ stub, answer });`,
     async run() {
-      await requestRefund({ stub: S.stub, name: 'Kettle, order 77', site });
+      await requestRefund({ stub: S.stub, name: 'Slow Tides, order 77', site });
       const { requests } = await S.stubs.requests();
       S.asked = requests.find(r => r.stub === S.stub);
       return `You asked for ${usdc(S.asked.amount)} USDC. ${WHY[S.asked.reason]}.${S.asked.note ? ` “${esc(S.asked.note)}”` : ''}`;
     },
   },
   {
-    title: 'Kettle Club refunds you',
+    title: 'Side B refunds you',
     text: 'Now you’re the seller. You don’t need the buyer’s address.',
     button: () => `Refund ${S.asked ? usdc(S.asked.amount) : '20.00'} USDC`,
     server: `import { notifyBuyer } from 'backstub/checkout';

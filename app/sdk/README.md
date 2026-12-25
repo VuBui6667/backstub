@@ -21,7 +21,7 @@ npm install --install-links ./backstub/app/sdk @stellar/stellar-sdk
 ## The short way
 
 Backstub's own page makes the passkey, collects the refund, notifies the buyer and pays the fees.
-Your app opens and refunds stubs. [Kettle Club](https://vubui6667.github.io/backstub/example/) is a
+Your app opens and refunds stubs. [Side B](https://vubui6667.github.io/backstub/example/) is a
 working example on another website, in [one file](../example/app.mjs).
 
 **1. In the browser**, once the buyer has paid, from a click on your own button:

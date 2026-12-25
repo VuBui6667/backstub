@@ -142,7 +142,7 @@ function Live({ id }: { id: string }) {
           <Hand at={hand} />
         </div>
       </div>
-      <div style={{ ...box(ST.x, 1034, ST.w), textAlign: 'right', fontSize: 22, color: '#c3caff' }}>{id === 'app' ? 'Recorded on Kettle Club, a made-up app on another website.' : 'Recorded on backstub.pages.dev.'} Waiting times are cut.</div>
+      <div style={{ ...box(ST.x, 1034, ST.w), textAlign: 'right', fontSize: 22, color: '#c3caff' }}>{id === 'app' ? 'Recorded on Side B, a made-up record store on another website.' : 'Recorded on backstub.pages.dev.'} Waiting times are cut.</div>
       {id === 'app' && <Popup />}
     </AbsoluteFill>
   );
