@@ -18,12 +18,14 @@ const usdc = n => (Number(n) / 1e7).toFixed(2);
 const esc = x => String(x).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const steps = [
   {
-    title: 'The customer pays',
-    text: 'A kettle, 20 USDC. This makes two test accounts, so it takes about 15 seconds.',
+    title: 'You pay',
+    text: 'It’s test money. Making the accounts takes about 15 seconds.',
     button: 'Pay 20 USDC',
-    code: `import { backstub } from 'backstub';
+    server: `import { backstub } from 'backstub';
 
-const stubs = backstub({ contract, shop: seller });
+const stubs = backstub({
+  contract, shop: seller,
+});
 
 const paid = await stubs.received({
   payment, // the transaction hash
@@ -38,16 +40,15 @@ const paid = await stubs.received({
     },
   },
   {
-    title: 'They save a refund stub',
-    text: 'Backstub opens in a small window and asks for their fingerprint, face or PIN.',
+    title: 'You save a refund stub',
+    text: 'Backstub opens in a small window and asks for your fingerprint, face or PIN.',
     button: 'Save a refund stub',
-    code: `import { saveStub } from 'backstub/checkout';
+    browser: `import { saveStub } from 'backstub/checkout';
 
-// in the browser, from a click
-const { key } = await saveStub({ name: 'Kettle', paid });
-
-// on your server
-const { stub } = await stubs.open({
+const { key } = await saveStub({
+  name: 'Kettle', paid,
+});`,
+    server: `const { stub } = await stubs.open({
   order: payment, paid, key,
 });`,
     async run() {
@@ -58,16 +59,13 @@ const { stub } = await stubs.open({
     },
   },
   {
-    title: 'They ask for a refund',
-    text: 'The same small window asks how much and why, and their device signs it. Your server reads the request.',
+    title: 'You ask for a refund',
+    text: 'The same small window asks how much and why. Your device signs it.',
     button: 'Ask for a refund',
-    code: `import { requestRefund } from 'backstub/checkout';
+    browser: `import { requestRefund } from 'backstub/checkout';
 
-// in the browser, from a click
-await requestRefund({ stub });
-
-// on your server
-const { requests } = await stubs.requests();
+await requestRefund({ stub });`,
+    server: `const { requests } = await stubs.requests();
 
 // or say no, and why
 await stubs.decline({ stub, answer });`,
@@ -75,14 +73,14 @@ await stubs.decline({ stub, answer });`,
       await requestRefund({ stub: S.stub, name: 'Kettle, order 77', site });
       const { requests } = await S.stubs.requests();
       S.asked = requests.find(r => r.stub === S.stub);
-      return `They ask for ${usdc(S.asked.amount)} USDC: “${WHY[S.asked.reason]}”.${S.asked.note ? ` They wrote: “${esc(S.asked.note)}”` : ''}`;
+      return `You asked for ${usdc(S.asked.amount)} USDC. ${WHY[S.asked.reason]}.${S.asked.note ? ` “${esc(S.asked.note)}”` : ''}`;
     },
   },
   {
-    title: 'You refund them',
-    text: 'You need no address. If the customer asked for notifications, they get one now.',
+    title: 'Kettle Club refunds you',
+    text: 'Now you’re the seller. You don’t need the buyer’s address.',
     button: () => `Refund ${S.asked ? usdc(S.asked.amount) : '20.00'} USDC`,
-    code: `import { notifyBuyer } from 'backstub/checkout';
+    server: `import { notifyBuyer } from 'backstub/checkout';
 
 await stubs.refund({
   stub, amount: request.amount, refunded: 0n,
@@ -95,46 +93,73 @@ await notifyBuyer(stub);`,
     },
   },
   {
-    title: 'They collect it on Backstub',
-    text: 'The customer picks an exchange or a wallet and approves it on their device. You have nothing to do.',
-    code: `import { stubLink } from 'backstub/checkout';
+    title: 'You collect it on Backstub',
+    text: 'Pick an exchange or a wallet, and approve it on your device.',
+    server: `import { stubLink } from 'backstub/checkout';
 
 // put this in the order confirmation
 const link = stubLink(stub);`,
     link: () =>
-      `<a class="b" id="collect" href="${stubLink(S.stub, site)}" target="_blank" rel="noopener">Open the customer’s stub</a>`,
+      `<a class="go" id="collect" href="${stubLink(S.stub, site)}" target="_blank" rel="noopener">Collect ${usdc(S.asked.amount)} USDC</a>`,
   },
 ];
+const CHECK =
+  '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m2.500 7.500 3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const paint = code =>
+  esc(code).replace(/(\/\/.*)|(&#39;.*?&#39;)|\b(import|from|const|await)\b/g, (x, c, s) =>
+    c ? `<span class="c">${x}</span>` : `<span class="${s ? 's' : 'k'}">${x}</span>`,
+  );
 let at = 0,
+  look = 0, // the step whose code is on the screen
   busy = false,
   fault = '';
-function draw() {
-  document.getElementById('a').innerHTML = steps
-    .map((s, i) => {
-      let end = '';
-      if (s.done) end = `<p class="ok">${s.done}</p>`;
-      else if (i === at && s.link) end = s.link();
-      else if (s.button)
-        end = `<button ${i !== at || busy ? 'disabled' : ''}>${i === at && busy ? 'Working on it…' : typeof s.button === 'function' ? s.button() : s.button}</button>`;
-      if (i === at && fault) end += `<p class="err" role="alert">${esc(fault)}</p>`;
-      return `<li><div class="${i > at ? 'off' : ''}"><h2>${s.title}</h2><p>${s.text}</p>${end}</div><pre><code>${esc(s.code)}</code></pre></li>`;
-    })
-    .join('');
+function row(s, i) {
+  const now = i === at;
+  let more = '';
+  if (s.done) more = `<p class="ok">${s.done}</p>`;
+  else if (now) {
+    const text = typeof s.button === 'function' ? s.button() : s.button;
+    more = `<p>${s.text}</p>`;
+    more += s.link
+      ? s.link()
+      : `<button class="go" ${busy ? 'disabled' : ''}>${busy ? '<i></i>Working on it…' : text}</button>`;
+    if (fault) more += `<p class="err" role="alert">${esc(fault)}</p>`;
+  }
+  return `<li class="${s.done ? 'done' : now ? 'now' : ''}" ${now ? 'aria-current="step"' : ''}><span class="n">${s.done ? CHECK : i + 1}</span><h3><button class="t" data-i="${i}" title="See the code">${s.title}</button></h3>${more}</li>`;
 }
-document.addEventListener('click', async e => {
-  if (e.target.tagName !== 'BUTTON' || busy) return;
+function draw() {
+  const had = document.activeElement?.className;
+  const s = steps[look];
+  document.getElementById('a').innerHTML = steps.map(row).join('');
+  document.getElementById('c').innerHTML =
+    `<h2>${look + 1}. ${s.title}</h2>` +
+    (s.browser ? `<h4>In the browser, from a click</h4><pre tabindex="0">${paint(s.browser)}</pre>` : '') +
+    `<h4>On your server</h4><pre tabindex="0">${paint(s.server)}</pre>`;
+  // Drawing again drops the focus, so put it back.
+  if (had === 'go' || had === 't')
+    document.querySelector(had === 't' ? `[data-i="${look}"]` : '.go')?.focus({ preventScroll: true });
+}
+async function next() {
   // The window has to open straight from the click, so start before drawing.
   const going = steps[at].run();
   busy = true;
   fault = '';
+  look = at;
   draw();
   try {
     steps[at].done = await going;
-    at++;
+    look = ++at;
   } catch (e) {
     fault = e.message;
   }
   busy = false;
   draw();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b?.className === 't') {
+    look = +b.dataset.i;
+    draw();
+  } else if (b && !busy) next();
 });
 draw();

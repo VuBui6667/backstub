@@ -110,15 +110,15 @@ try {
     p.on('pageerror', e => bad.push(e.message));
     await p.goto(`${home}?site=${encodeURIComponent(url)}`);
     const step = n => p.locator('li').nth(n);
-    await step(0).locator('button').click();
+    await step(0).locator('.go').click();
     await step(0).locator('.ok').waitFor({ timeout: 90000 });
     say('paid');
     // A buyer who closes the window can try again.
-    let [w] = await Promise.all([p.waitForEvent('popup'), step(1).locator('button').click()]);
+    let [w] = await Promise.all([p.waitForEvent('popup'), step(1).locator('.go').click()]);
     await h1(w, 'Save your refund stub');
     await w.close();
     await step(1).locator('.err', { hasText: 'closed before' }).waitFor({ timeout: 9000 });
-    [w] = await Promise.all([p.waitForEvent('popup'), step(1).locator('button').click()]);
+    [w] = await Promise.all([p.waitForEvent('popup'), step(1).locator('.go').click()]);
     const phone = await device(w);
     await h1(w, 'Save your refund stub');
     const from = await w.locator('.rc').innerText();
@@ -131,7 +131,7 @@ try {
     await closed;
     await step(1).locator('.ok').waitFor({ timeout: 90000 });
     say('stub saved in Backstub’s window and opened by the app');
-    [w] = await Promise.all([p.waitForEvent('popup'), step(2).locator('button').click()]);
+    [w] = await Promise.all([p.waitForEvent('popup'), step(2).locator('.go').click()]);
     const again = await device(w);
     for (const k of keys) await again.add(k);
     const gone = w.waitForEvent('close');
@@ -139,7 +139,7 @@ try {
     await gone;
     await step(2).locator('.ok', { hasText: '15.00 USDC' }).waitFor({ timeout: 90000 });
     say('asked for a refund in Backstub’s window, and the app read it');
-    await step(3).locator('button').click();
+    await step(3).locator('.go').click();
     await step(3).locator('.ok').waitFor({ timeout: 90000 });
     say('refunded');
     await shot(p, 'example');

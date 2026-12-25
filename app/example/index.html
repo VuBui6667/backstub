@@ -10,148 +10,441 @@
     />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='5' fill='%230b6b4f'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffc83d'/%3E%3Cpath d='M9 14a7 7 0 0 1 14 0' fill='none' stroke='%230c4a38' stroke-width='2.4'/%3E%3Cpath d='M10 15h12c3 3 4 6 3 9H9c-.6-2-.4-3.600.2-5L4.500 15.500 6 14l4 3Z' fill='%230c4a38'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Geist+Mono:wght@400;500&display=swap"
     />
     <style>
       :root {
         color-scheme: light;
-        --g: #0b6b4f;
-        --ink: #14201b;
-        --mute: #55635d;
-        --line: #d5ddd8;
+        --green: #0c4a38;
+        --deep: #0b2a21;
+        --yellow: #ffc83d;
+        --ink: #10231c;
+        --mute: #56675f;
+        --line: #dfe7e2;
+        --mono: 'Geist Mono', ui-monospace, Menlo, monospace;
       }
       * {
         box-sizing: border-box;
         min-width: 0;
+        margin: 0;
       }
       body {
-        margin: 0;
         background: #fff;
         color: var(--ink);
         font:
-          16px/1.55 system-ui,
+          16px/1.45 'Bricolage Grotesque',
+          system-ui,
           sans-serif;
+        -webkit-font-smoothing: antialiased;
       }
-      .bar {
-        background: #f0f5f2;
-        font-size: 14px;
-      }
-      .in {
-        max-width: 1080px;
+      .page {
+        max-width: 1560px;
+        min-height: 100dvh;
         margin: auto;
-        padding: 12px 22px;
+        padding: 0 20px 20px;
+        display: grid;
+        grid-template-rows: auto 1fr;
       }
-      h1,
-      h2,
-      p,
-      pre {
-        margin: 0;
+      header {
+        display: flex;
+        align-items: center;
+        gap: 6px 24px;
+        min-height: 72px;
+        font-size: 15px;
+        color: var(--mute);
+      }
+      .brand {
+        margin-right: auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        color: var(--green);
+        white-space: nowrap;
+      }
+      a {
+        color: var(--green);
+        text-underline-offset: 3px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 0.92fr 1.05fr 1.15fr;
+        gap: 16px;
+        min-height: 620px;
+      }
+      main > * {
+        border-radius: 28px;
       }
       h1 {
-        font-size: clamp(30px, 4.6vw, 46px);
-        line-height: 1.08;
+        font-size: clamp(34px, 3.4vw, 52px);
+        line-height: 0.98;
+        letter-spacing: -0.045em;
+        font-weight: 700;
+      }
+      .item {
+        position: relative;
+        overflow: hidden;
+        padding: 28px;
+        background: var(--yellow);
+        color: var(--green);
+        display: flex;
+        flex-direction: column;
+      }
+      .item p {
+        margin-top: 12px;
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .item svg {
+        display: block;
+        flex: 1;
+        width: 116%;
+        min-height: 0;
+        margin: 12px -8% -4px;
+      }
+      .order {
+        padding: 28px 28px 20px;
+        border: 1.5px solid var(--line);
+      }
+      h2 {
+        font-size: 28px;
+        line-height: 1.1;
         letter-spacing: -0.03em;
       }
-      .top {
-        padding-block: 44px 28px;
-        display: grid;
-        gap: 12px;
-      }
-      .top p {
-        max-width: 62ch;
+      .order > p {
+        margin-top: 8px;
         color: var(--mute);
-        font-size: 18px;
       }
       ol {
         list-style: none;
-        margin: 0 auto 70px;
-        display: grid;
-        gap: 18px;
+        padding: 0;
+        margin-top: 22px;
       }
       li {
-        display: grid;
-        grid-template-columns: 5fr 7fr;
-        border: 1px solid var(--line);
-        border-radius: 16px;
-        overflow: hidden;
+        position: relative;
+        padding: 0 0 18px 44px;
       }
-      li > div {
-        padding: 24px;
-        display: grid;
-        gap: 12px;
-        align-content: start;
-        justify-items: start;
+      li::before {
+        content: '';
+        position: absolute;
+        left: 13px;
+        top: 32px;
+        bottom: 4px;
+        width: 2px;
+        background: var(--line);
       }
-      h2 {
-        font-size: 21px;
+      li.done::before {
+        background: var(--green);
+      }
+      li:last-child::before {
+        display: none;
+      }
+      .n {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--mute);
+        background: #edf2ef;
+      }
+      .now .n {
+        background: var(--yellow);
+        color: var(--green);
+      }
+      .done .n {
+        background: var(--green);
+        color: #fff;
+      }
+      h3 {
+        font-size: inherit;
+      }
+      .t {
+        width: 100%;
+        min-height: 28px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--mute);
+        font: inherit;
+        font-size: 18px;
+        font-weight: 600;
         letter-spacing: -0.015em;
+        text-align: left;
+        cursor: pointer;
+      }
+      .now .t,
+      .done .t {
+        color: var(--ink);
+      }
+      .t:hover {
+        color: var(--green);
+        text-decoration: underline;
+        text-underline-offset: 4px;
       }
       li p {
+        margin-top: 4px;
         color: var(--mute);
+        overflow-wrap: anywhere;
       }
-      .off {
-        opacity: 0.5;
+      li p.err {
+        margin-top: 10px;
+        color: #a8201a;
       }
-      pre {
-        padding: 24px;
-        background: #10201a;
-        color: #e4efe9;
-        font:
-          13.5px/1.65 ui-monospace,
-          Menlo,
-          Consolas,
-          monospace;
-        overflow-x: auto;
-      }
-      button,
-      .b {
+      .go {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 14px;
+        padding: 13px 22px;
         border: 0;
-        border-radius: 9px;
-        padding: 11px 18px;
-        background: var(--g);
+        border-radius: 99px;
+        background: var(--green);
         color: #fff;
-        font:
-          600 16px/1.4 system-ui,
-          sans-serif;
+        font: inherit;
+        font-size: 17px;
+        font-weight: 600;
         text-decoration: none;
         cursor: pointer;
       }
-      button:disabled {
-        opacity: 0.55;
+      .go:hover:not(:disabled) {
+        background: #0f5c46;
+      }
+      .go:disabled {
         cursor: default;
       }
-      li p.ok {
-        color: var(--g);
-        font-weight: 600;
+      .go i {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 2.5px solid #ffffff55;
+        border-top-color: #fff;
+        animation: spin 0.8s linear infinite;
       }
-      li p.err {
-        color: #a8201a;
+      @keyframes spin {
+        to {
+          rotate: 1turn;
+        }
       }
-      a {
-        color: var(--g);
+      :focus-visible {
+        outline: 3px solid #e09b00;
+        outline-offset: 3px;
+        border-radius: 8px;
       }
-      @media (max-width: 760px) {
-        li {
+      .go:focus-visible {
+        border-radius: 99px;
+      }
+      .code {
+        padding: 28px;
+        background: var(--deep);
+        color: #dcebe4;
+      }
+      .code h2 {
+        font-size: 20px;
+        color: #fff;
+        letter-spacing: -0.015em;
+      }
+      .code h4 {
+        margin: 26px 0 10px;
+        font-size: 15px;
+        font-weight: 500;
+        color: #9db8ad;
+      }
+      pre {
+        font: 13.5px/1.7 var(--mono);
+        overflow-x: auto;
+      }
+      .k {
+        color: #ffc83d;
+      }
+      .s {
+        color: #8fe0b8;
+      }
+      .c {
+        color: #8ba89c;
+      }
+      @media (max-width: 1080px) {
+        main {
+          grid-template-columns: 1fr 1fr;
+          grid-template-rows: auto 1fr;
+        }
+        .item {
+          grid-column: 1 / -1;
+          height: 210px;
+        }
+        .item svg {
+          position: absolute;
+          right: 20px;
+          top: 0;
+          width: 300px;
+          height: 210px;
+          margin: 0;
+        }
+      }
+      @media (max-width: 720px) {
+        .page {
+          padding: 0 12px 12px;
+        }
+        header {
+          flex-wrap: wrap;
+          padding: 14px 6px;
+        }
+        header span {
+          order: 3;
+          width: 100%;
+          font-size: 14px;
+        }
+        main {
           grid-template-columns: 1fr;
+          grid-template-rows: none;
+          gap: 12px;
+        }
+        main > * {
+          border-radius: 22px;
+        }
+        .item {
+          height: 168px;
+          padding: 22px;
+        }
+        .item svg {
+          right: -14px;
+          width: 220px;
+          height: 168px;
+        }
+        .order,
+        .code {
+          padding: 22px;
+        }
+        pre {
+          font-size: 12.5px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .go i {
+          animation-duration: 3s;
         }
       }
     </style>
   </head>
   <body>
-    <div class="bar">
-      <div class="in">
-        This is a made-up app, on a different website from Backstub. It runs on Stellar’s test network.
-        <a href="https://github.com/VuBui6667/backstub/tree/main/app/sdk">How to do this in your app</a>
-      </div>
+    <div class="page">
+      <header>
+        <div class="brand">
+          <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#ffc83d" />
+            <path d="M9.500 14.500a6.500 6.500 0 0 1 13 0" fill="none" stroke="#0c4a38" stroke-width="2.200" />
+            <path d="M10 15h12c3 3 4 6 3 9H9c-.6-2-.4-3.600.2-5L4.500 15.500 6 14l4 3Z" fill="#0c4a38" />
+          </svg>
+          Kettle Club
+        </div>
+        <span>A made-up app, on Stellar’s test network</span>
+        <a href="https://github.com/VuBui6667/backstub/tree/main/app/sdk">Add this to your app</a>
+      </header>
+      <main>
+        <section class="item">
+          <h1>The Club<br />kettle</h1>
+          <p>20.00 USDC</p>
+          <svg viewBox="0 0 400 380" preserveAspectRatio="xMidYMax meet" role="img" aria-label="A green enamel kettle">
+            <defs>
+              <linearGradient id="b" x2="1" y2=".25">
+                <stop stop-color="#1b7a5d" />
+                <stop offset=".42" stop-color="#0f5b45" />
+                <stop offset="1" stop-color="#083527" />
+              </linearGradient>
+              <linearGradient id="l" x2="1">
+                <stop stop-color="#23896a" />
+                <stop offset="1" stop-color="#0a4030" />
+              </linearGradient>
+              <linearGradient id="h" x2="0" y2="1">
+                <stop stop-color="#c98a4b" />
+                <stop offset="1" stop-color="#8d5426" />
+              </linearGradient>
+              <linearGradient id="m" x2="1">
+                <stop stop-color="#f7f3e8" />
+                <stop offset="1" stop-color="#b9b5a6" />
+              </linearGradient>
+            </defs>
+            <ellipse cx="216" cy="346" rx="158" ry="15" fill="#b57e00" opacity=".38" />
+            <!-- handle -->
+            <path d="M118 178C106 74 154 38 214 38s108 36 96 140" fill="none" stroke="url(#m)" stroke-width="9" />
+            <path
+              d="M150 62c18-17 39-24 64-24s46 7 64 24"
+              fill="none"
+              stroke="url(#h)"
+              stroke-width="25"
+              stroke-linecap="round"
+            />
+            <path
+              d="M156 56c17-14 35-20 58-20"
+              fill="none"
+              stroke="#f0bd85"
+              stroke-width="4"
+              stroke-linecap="round"
+              opacity=".8"
+            />
+            <!-- spout -->
+            <path
+              d="M112 292C76 274 70 226 48 190l-22-14c-5-4-3-11 4-13l40-9c8-2 13 1 16 8 11 26 24 44 50 54Z"
+              fill="url(#b)"
+            />
+            <path d="M24 172c-4-4-1-8 5-10l42-9c7-1 11 1 14 5l-56 17Z" fill="#062a1f" />
+            <path
+              d="M62 188c12 21 16 44 27 62"
+              fill="none"
+              stroke="#5fc09d"
+              stroke-width="6"
+              stroke-linecap="round"
+              opacity=".55"
+            />
+            <!-- body -->
+            <path
+              d="M126 170h176c40 34 62 86 58 140-1 20-13 32-34 32H102c-21 0-33-12-34-32-4-54 18-106 58-140Z"
+              fill="url(#b)"
+            />
+            <path d="M69 318c3 16 14 24 33 24h224c19 0 30-8 33-24Z" fill="#052219" opacity=".5" />
+            <path
+              d="M128 196c-22 24-34 56-35 88"
+              fill="none"
+              stroke="#7fd4b4"
+              stroke-width="13"
+              stroke-linecap="round"
+              opacity=".6"
+            />
+            <!-- lid -->
+            <path d="M126 172c6-32 42-50 88-50s82 18 88 50Z" fill="url(#l)" />
+            <rect x="118" y="165" width="192" height="13" rx="6.500" fill="url(#m)" />
+            <path
+              d="M152 152c10-10 25-16 42-18"
+              fill="none"
+              stroke="#9fe3c8"
+              stroke-width="6"
+              stroke-linecap="round"
+              opacity=".6"
+            />
+            <circle cx="214" cy="110" r="16" fill="url(#h)" />
+            <circle cx="209" cy="104" r="4.500" fill="#f3c794" />
+          </svg>
+        </section>
+        <section class="order">
+          <h2>Your order</h2>
+          <p>Buy the kettle, then get your money back. The code is what each button runs.</p>
+          <ol id="a"></ol>
+        </section>
+        <section class="code" id="c" aria-label="The code for this step"></section>
+      </main>
     </div>
-    <div class="in top">
-      <h1>Kettle Club</h1>
-      <p>
-        Our customers pay in USDC, often straight from an exchange. When we refund them, Backstub gets the money to the
-        right person. Try it: the code on the right is what each button runs.
-      </p>
-    </div>
-    <ol class="in" id="a"></ol>
     <script type="module" src="app.js"></script>
   </body>
 </html>
