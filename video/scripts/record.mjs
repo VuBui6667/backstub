@@ -1,0 +1,43 @@
+// Records the whole journey on the live site, once, with real testnet transactions.
+import { createRequire } from 'node:module'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const R = new URL('..', import.meta.url).pathname, W = 1280, H = 720, K = 2, TMP = R + '.frames';
+const b = await chromium.launch({ args: ['--hide-scrollbars', `--force-device-scale-factor=${K}`] });
+const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: K, colorScheme: 'light' });
+const p = await ctx.newPage(), cdp = await ctx.newCDPSession(p);
+await cdp.send('WebAuthn.enable');
+await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+const wait = ms => new Promise(r => setTimeout(r, ms)), frames = [], ev = {};
+cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => { const f = `${TMP}/${String(frames.length).padStart(5, '0')}.jpg`; fs.writeFileSync(f, Buffer.from(data, 'base64')); frames.push({ f, t: metadata.timestamp }); cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {}); });
+const on = n => { ev[n] = Date.now() / 1000; console.log(n); };
+// Clicks at a set time after an earlier event. The pointer itself is drawn in the video.
+const clicks = [];
+const press = async (s, name, after, gap) => {
+  const l = p.locator(s); await l.waitFor({ timeout: 40000 }); const q = await l.boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2;
+  await wait((ev[after] + gap - 0.15) * 1000 - Date.now()); await p.mouse.move(x, y); await wait(130); on(name); clicks.push({ name, x, y });
+  await p.mouse.down(); await wait(60); await p.mouse.up();
+};
+const h1 = t => p.locator('h1', { hasText: t }).waitFor({ timeout: 60000 });
+fs.rmSync(TMP, { recursive: true, force: true }); fs.mkdirSync(TMP, { recursive: true }); fs.mkdirSync(R + 'public/rec', { recursive: true });
+await p.goto('https://backstub.pages.dev/'); await wait(2500); 
+await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 93, maxWidth: W * K, maxHeight: H * K, everyNthFrame: 1 });
+on('start');
+await press('.do [data-a=add]', 'save', 'start', 5);
+await press('[data-a=yes]', 'saveYes', 'save', 2.8); await h1('Maya returns'); on('saved');
+await press('[data-a=refund]', 'refund', 'saved', 6.5); await h1('steal'); on('refunded');
+await press('[data-k=nv]', 'nv', 'refunded', 7.5); await press('[data-k=em]', 'em', 'nv', 1.9); await press('[data-k=hi]', 'hi', 'em', 1.7);
+await h1('couldn’t'); on('blocked');
+await press('.do [data-a=go]', 'toCollect', 'blocked', 6.5);
+await press('[data-a=fill]', 'fill', 'toCollect', 2.3); await p.waitForFunction(() => document.getElementById('addr').value.length == 56);
+await press('[data-a=claim]', 'claim', 'fill', 1.7); await p.locator('.sheet').waitFor({ timeout: 30000 }); on('sheet2');
+await press('[data-a=yes]', 'approve', 'sheet2', 1.6); await h1('has her money'); on('done'); await wait(5000); on('end');
+const tx = await p.locator('a[href*="/tx/"]').last().getAttribute('href');
+await cdp.send('Page.stopScreencast'); await wait(200); await b.close();
+const t0 = ev.start; let list = ''; const fr = frames.filter((x, i) => !frames[i + 1] || frames[i + 1].t > t0);
+fr.forEach((x, i) => { const a = Math.max(x.t, t0), n = fr[i + 1]?.t ?? ev.end; list += `file '${x.f}'\nduration ${Math.max(.001, n - a).toFixed(4)}\n`; }); list += `file '${fr.at(-1).f}'\n`;
+fs.writeFileSync(`${TMP}/list.txt`, list);
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', `${TMP}/list.txt`, '-vf', 'fps=30,scale=2560:1440,format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-g', '15', `${R}public/rec/all.mp4`]);
+for (const k in ev) ev[k] = +(ev[k] - t0).toFixed(2);
+fs.writeFileSync(`${R}src/rec.json`, JSON.stringify({ ev, clicks, tx }, null, 1)); console.log(frames.length, 'frames', JSON.stringify(ev), tx);
+const ops = await fetch(`https://horizon-testnet.stellar.org/transactions/${tx.split('/').pop()}/operations?join=transactions`);
+fs.writeFileSync(`${R}src/tx.json`, JSON.stringify(await ops.json(), null, 1));

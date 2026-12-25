@@ -21,7 +21,9 @@ With Backstub, the shop refunds a **stub** instead of an address. The buyer save
 stub at checkout with a fingerprint, face or device PIN. They need no wallet. When a
 refund arrives, they choose where it goes and approve it on their device.
 
-**[Try it](https://backstub.pages.dev).** It runs on Stellar's test network. The money isn't real.
+**[Try it](https://backstub.pages.dev)** · **[Demo video (1:52)](https://vubui6667.github.io/backstub/demo.mp4)**
+
+It runs on Stellar's test network. The money isn't real.
 
 ## The rules
 
@@ -171,3 +173,17 @@ transfer, a refund made on another computer, two stubs in two tabs, and a lost f
 | `proof/` | The test of the two routes to an exchange |
 
 [MIT](LICENSE)
+
+## The demo video
+
+It is recorded on the live site, with real testnet transactions. `video/scenes.json` holds the
+narration. You need ffmpeg, Python and Playwright.
+
+```sh
+cd video && npm install
+python3 -m venv .venv && .venv/bin/pip install edge-tts
+npm run voice     # the narration, with a Microsoft Edge voice
+npm run record    # clicks through https://backstub.pages.dev and records it
+npm run render    # out/backstub-demo-1080p.mp4
+```
+

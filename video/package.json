@@ -1,0 +1,13 @@
+{
+  "name": "backstub-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "voice": ".venv/bin/python scripts/voice.py",
+    "record": "node scripts/record.mjs",
+    "check": "tsc -p .",
+    "render": "bash render.sh out/backstub-demo-1080p.mp4"
+  },
+  "dependencies": { "@remotion/cli": "4.0.548", "react": "19.2.0", "react-dom": "19.2.0", "remotion": "4.0.548" },
+  "devDependencies": { "@types/react": "19.2.2", "typescript": "5.9.3" }
+}

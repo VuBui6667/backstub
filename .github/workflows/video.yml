@@ -1,0 +1,32 @@
+# Publishes the demo video at https://vubui6667.github.io/backstub/demo.mp4
+# DoraHacks counts a demo video only from YouTube, Vimeo, Loom or a direct .mp4 that is not on
+# github.com, so the release asset is also served from GitHub Pages. Pages needs a public repository.
+name: Demo video
+on:
+  public:
+  push:
+    branches: [main]
+    paths: [.github/workflows/video.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+env:
+  VIDEO_TAG: demo-video-2026-12-25
+jobs:
+  publish:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          mkdir site && cd site && touch .nojekyll
+          gh release download "$VIDEO_TAG" --repo "$GITHUB_REPOSITORY" --pattern backstub-demo-1080p.mp4 --output demo.mp4
+          echo '<!doctype html><meta charset="utf-8"><title>Backstub demo</title><meta http-equiv="refresh" content="0;url=demo.mp4">' > index.html
+          git init -q -b gh-pages && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Publish the demo video"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          # A push made with the workflow token may not start a Pages build by itself.
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" > /dev/null || echo "Turn on Pages in Settings: branch gh-pages, folder /"

@@ -1,0 +1,1410 @@
+{
+ "hook": {
+  "seconds": 14.808,
+  "cues": [
+   {
+    "text": "You buy a lamp, and pay in USDC straight from your exchange account.",
+    "start": 0.084,
+    "end": 3.846,
+    "words": [
+     [
+      "You",
+      0.08
+     ],
+     [
+      "buy",
+      0.25
+     ],
+     [
+      "a",
+      0.44
+     ],
+     [
+      "lamp",
+      0.54
+     ],
+     [
+      "and",
+      1.05
+     ],
+     [
+      "pay",
+      1.37
+     ],
+     [
+      "in",
+      1.66
+     ],
+     [
+      "USDC",
+      1.75
+     ],
+     [
+      "straight",
+      2.43
+     ],
+     [
+      "from",
+      2.75
+     ],
+     [
+      "your",
+      2.9
+     ],
+     [
+      "exchange",
+      2.99
+     ],
+     [
+      "account",
+      3.39
+     ]
+    ]
+   },
+   {
+    "text": "Then you send it back.",
+    "start": 4.219,
+    "end": 5.228,
+    "words": [
+     [
+      "Then",
+      4.22
+     ],
+     [
+      "you",
+      4.4
+     ],
+     [
+      "send",
+      4.48
+     ],
+     [
+      "it",
+      4.75
+     ],
+     [
+      "back",
+      4.83
+     ]
+    ]
+   },
+   {
+    "text": "The shop refunds the address that paid.",
+    "start": 5.601,
+    "end": 7.524,
+    "words": [
+     [
+      "The",
+      5.6
+     ],
+     [
+      "shop",
+      5.66
+     ],
+     [
+      "refunds",
+      6.06
+     ],
+     [
+      "the",
+      6.54
+     ],
+     [
+      "address",
+      6.62
+     ],
+     [
+      "that",
+      7.06
+     ],
+     [
+      "paid",
+      7.16
+     ]
+    ]
+   },
+   {
+    "text": "But that address is the exchange's shared wallet.",
+    "start": 7.909,
+    "end": 10.481,
+    "words": [
+     [
+      "But",
+      7.91
+     ],
+     [
+      "that",
+      8.06
+     ],
+     [
+      "address",
+      8.29
+     ],
+     [
+      "is",
+      8.89
+     ],
+     [
+      "the",
+      9.01
+     ],
+     [
+      "exchange's",
+      9.07
+     ],
+     [
+      "shared",
+      9.71
+     ],
+     [
+      "wallet",
+      10.04
+     ]
+    ]
+   },
+   {
+    "text": "Thousands of customers use it, so your refund can get lost.",
+    "start": 10.925,
+    "end": 14.471,
+    "words": [
+     [
+      "Thousands",
+      10.93
+     ],
+     [
+      "of",
+      11.3
+     ],
+     [
+      "customers",
+      11.38
+     ],
+     [
+      "use",
+      11.9
+     ],
+     [
+      "it",
+      12.09
+     ],
+     [
+      "so",
+      12.55
+     ],
+     [
+      "your",
+      12.75
+     ],
+     [
+      "refund",
+      13.02
+     ],
+     [
+      "can",
+      13.65
+     ],
+     [
+      "get",
+      13.77
+     ],
+     [
+      "lost",
+      13.97
+     ]
+    ]
+   }
+  ]
+ },
+ "stat": {
+  "seconds": 12.024,
+  "cues": [
+   {
+    "text": "This isn't rare.",
+    "start": 0.096,
+    "end": 0.938,
+    "words": [
+     [
+      "This",
+      0.1
+     ],
+     [
+      "isn't",
+      0.3
+     ],
+     [
+      "rare",
+      0.55
+     ]
+    ]
+   },
+   {
+    "text": "At the payment company Orbital, about seventy percent of stablecoin checkouts came straight from exchanges.",
+    "start": 1.31,
+    "end": 7.332,
+    "words": [
+     [
+      "At",
+      1.31
+     ],
+     [
+      "the",
+      1.44
+     ],
+     [
+      "payment",
+      1.53
+     ],
+     [
+      "company",
+      1.9
+     ],
+     [
+      "Orbital",
+      2.28
+     ],
+     [
+      "about",
+      3.14
+     ],
+     [
+      "seventy",
+      3.38
+     ],
+     [
+      "percent",
+      3.74
+     ],
+     [
+      "of",
+      4.25
+     ],
+     [
+      "stablecoin",
+      4.46
+     ],
+     [
+      "checkouts",
+      5.16
+     ],
+     [
+      "came",
+      5.75
+     ],
+     [
+      "straight",
+      6.01
+     ],
+     [
+      "from",
+      6.39
+     ],
+     [
+      "exchanges",
+      6.55
+     ]
+    ]
+   },
+   {
+    "text": "And Stripe warns shops that these buyers might not get refunded money back.",
+    "start": 7.716,
+    "end": 11.671,
+    "words": [
+     [
+      "And",
+      7.72
+     ],
+     [
+      "Stripe",
+      7.96
+     ],
+     [
+      "warns",
+      8.37
+     ],
+     [
+      "shops",
+      8.61
+     ],
+     [
+      "that",
+      8.99
+     ],
+     [
+      "these",
+      9.11
+     ],
+     [
+      "buyers",
+      9.34
+     ],
+     [
+      "might",
+      9.8
+     ],
+     [
+      "not",
+      10.12
+     ],
+     [
+      "get",
+      10.42
+     ],
+     [
+      "refunded",
+      10.58
+     ],
+     [
+      "money",
+      11.02
+     ],
+     [
+      "back",
+      11.27
+     ]
+    ]
+   }
+  ]
+ },
+ "save": {
+  "seconds": 11.568,
+  "cues": [
+   {
+    "text": "This is Backstub, live on Stellar's test network.",
+    "start": 0.084,
+    "end": 3.017,
+    "words": [
+     [
+      "This",
+      0.08
+     ],
+     [
+      "is",
+      0.3
+     ],
+     [
+      "Backstub",
+      0.44
+     ],
+     [
+      "live",
+      1.23
+     ],
+     [
+      "on",
+      1.51
+     ],
+     [
+      "Stellar's",
+      1.67
+     ],
+     [
+      "test",
+      2.22
+     ],
+     [
+      "network",
+      2.54
+     ]
+    ]
+   },
+   {
+    "text": "When I pay, I save a refund stub.",
+    "start": 3.389,
+    "end": 5.853,
+    "words": [
+     [
+      "When",
+      3.39
+     ],
+     [
+      "I",
+      3.53
+     ],
+     [
+      "pay",
+      3.63
+     ],
+     [
+      "I",
+      4.47
+     ],
+     [
+      "save",
+      4.59
+     ],
+     [
+      "a",
+      4.88
+     ],
+     [
+      "refund",
+      4.95
+     ],
+     [
+      "stub",
+      5.44
+     ]
+    ]
+   },
+   {
+    "text": "It takes a fingerprint, a face, or a PIN.",
+    "start": 6.226,
+    "end": 8.774,
+    "words": [
+     [
+      "It",
+      6.23
+     ],
+     [
+      "takes",
+      6.33
+     ],
+     [
+      "a",
+      6.6
+     ],
+     [
+      "fingerprint",
+      6.67
+     ],
+     [
+      "a",
+      7.45
+     ],
+     [
+      "face",
+      7.52
+     ],
+     [
+      "or",
+      8.06
+     ],
+     [
+      "a",
+      8.27
+     ],
+     [
+      "PIN",
+      8.33
+     ]
+    ]
+   },
+   {
+    "text": "No wallet, and no crypto for fees.",
+    "start": 9.147,
+    "end": 11.214,
+    "words": [
+     [
+      "No",
+      9.15
+     ],
+     [
+      "wallet",
+      9.41
+     ],
+     [
+      "and",
+      9.78
+     ],
+     [
+      "no",
+      9.93
+     ],
+     [
+      "crypto",
+      10.1
+     ],
+     [
+      "for",
+      10.5
+     ],
+     [
+      "fees",
+      10.66
+     ]
+    ]
+   }
+  ]
+ },
+ "refund": {
+  "seconds": 7.2,
+  "cues": [
+   {
+    "text": "I return the lamp.",
+    "start": 0.096,
+    "end": 1.022,
+    "words": [
+     [
+      "I",
+      0.1
+     ],
+     [
+      "return",
+      0.2
+     ],
+     [
+      "the",
+      0.59
+     ],
+     [
+      "lamp",
+      0.66
+     ]
+    ]
+   },
+   {
+    "text": "Now I'm the shop, and I refund the stub.",
+    "start": 1.394,
+    "end": 3.642,
+    "words": [
+     [
+      "Now",
+      1.39
+     ],
+     [
+      "I'm",
+      1.6
+     ],
+     [
+      "the",
+      1.72
+     ],
+     [
+      "shop",
+      1.78
+     ],
+     [
+      "and",
+      2.36
+     ],
+     [
+      "I",
+      2.64
+     ],
+     [
+      "refund",
+      2.75
+     ],
+     [
+      "the",
+      3.17
+     ],
+     [
+      "stub",
+      3.23
+     ]
+    ]
+   },
+   {
+    "text": "Nobody asks for an address, so there's none to get wrong.",
+    "start": 4.002,
+    "end": 6.875,
+    "words": [
+     [
+      "Nobody",
+      4.0
+     ],
+     [
+      "asks",
+      4.44
+     ],
+     [
+      "for",
+      4.78
+     ],
+     [
+      "an",
+      4.9
+     ],
+     [
+      "address",
+      4.96
+     ],
+     [
+      "so",
+      5.6
+     ],
+     [
+      "there's",
+      5.75
+     ],
+     [
+      "none",
+      5.96
+     ],
+     [
+      "to",
+      6.21
+     ],
+     [
+      "get",
+      6.3
+     ],
+     [
+      "wrong",
+      6.51
+     ]
+    ]
+   }
+  ]
+ },
+ "attack": {
+  "seconds": 10.728,
+  "cues": [
+   {
+    "text": "Now let's try to steal it.",
+    "start": 0.072,
+    "end": 1.562,
+    "words": [
+     [
+      "Now",
+      0.07
+     ],
+     [
+      "let's",
+      0.64
+     ],
+     [
+      "try",
+      0.84
+     ],
+     [
+      "to",
+      1.01
+     ],
+     [
+      "steal",
+      1.07
+     ],
+     [
+      "it",
+      1.37
+     ]
+    ]
+   },
+   {
+    "text": "A dishonest employee.",
+    "start": 1.935,
+    "end": 3.293,
+    "words": [
+     [
+      "A",
+      1.94
+     ],
+     [
+      "dishonest",
+      2.01
+     ],
+     [
+      "employee",
+      2.74
+     ]
+    ]
+   },
+   {
+    "text": "A hacked inbox.",
+    "start": 3.678,
+    "end": 4.724,
+    "words": [
+     [
+      "A",
+      3.68
+     ],
+     [
+      "hacked",
+      3.75
+     ],
+     [
+      "inbox",
+      4.12
+     ]
+    ]
+   },
+   {
+    "text": "And a refund ten times too big.",
+    "start": 5.084,
+    "end": 7.476,
+    "words": [
+     [
+      "And",
+      5.08
+     ],
+     [
+      "a",
+      5.55
+     ],
+     [
+      "refund",
+      5.6
+     ],
+     [
+      "ten",
+      6.21
+     ],
+     [
+      "times",
+      6.51
+     ],
+     [
+      "too",
+      6.92
+     ],
+     [
+      "big",
+      7.09
+     ]
+    ]
+   },
+   {
+    "text": "The contract on Stellar refuses all three.",
+    "start": 7.861,
+    "end": 10.397,
+    "words": [
+     [
+      "The",
+      7.86
+     ],
+     [
+      "contract",
+      7.91
+     ],
+     [
+      "on",
+      8.52
+     ],
+     [
+      "Stellar",
+      8.7
+     ],
+     [
+      "refuses",
+      9.07
+     ],
+     [
+      "all",
+      9.72
+     ],
+     [
+      "three",
+      9.99
+     ]
+    ]
+   }
+  ]
+ },
+ "collect": {
+  "seconds": 10.248,
+  "cues": [
+   {
+    "text": "I'm the buyer again, and I want it on my exchange account.",
+    "start": 0.108,
+    "end": 2.981,
+    "words": [
+     [
+      "I'm",
+      0.11
+     ],
+     [
+      "the",
+      0.26
+     ],
+     [
+      "buyer",
+      0.36
+     ],
+     [
+      "again",
+      0.7
+     ],
+     [
+      "and",
+      1.12
+     ],
+     [
+      "I",
+      1.48
+     ],
+     [
+      "want",
+      1.54
+     ],
+     [
+      "it",
+      1.73
+     ],
+     [
+      "on",
+      1.78
+     ],
+     [
+      "my",
+      1.89
+     ],
+     [
+      "exchange",
+      2.02
+     ],
+     [
+      "account",
+      2.46
+     ]
+    ]
+   },
+   {
+    "text": "I add my deposit memo, check the details, and approve.",
+    "start": 3.365,
+    "end": 7.067,
+    "words": [
+     [
+      "I",
+      3.37
+     ],
+     [
+      "add",
+      3.81
+     ],
+     [
+      "my",
+      4.04
+     ],
+     [
+      "deposit",
+      4.17
+     ],
+     [
+      "memo",
+      4.63
+     ],
+     [
+      "check",
+      5.35
+     ],
+     [
+      "the",
+      5.55
+     ],
+     [
+      "details",
+      5.64
+     ],
+     [
+      "and",
+      6.27
+     ],
+     [
+      "approve",
+      6.5
+     ]
+    ]
+   },
+   {
+    "text": "The exchange here is a test account of ours.",
+    "start": 7.416,
+    "end": 9.892,
+    "words": [
+     [
+      "The",
+      7.42
+     ],
+     [
+      "exchange",
+      7.48
+     ],
+     [
+      "here",
+      7.94
+     ],
+     [
+      "is",
+      8.4
+     ],
+     [
+      "a",
+      8.73
+     ],
+     [
+      "test",
+      8.81
+     ],
+     [
+      "account",
+      9.11
+     ],
+     [
+      "of",
+      9.38
+     ],
+     [
+      "ours",
+      9.45
+     ]
+    ]
+   }
+  ]
+ },
+ "proof": {
+  "seconds": 6.768,
+  "cues": [
+   {
+    "text": "Here's that payment on Stellar.",
+    "start": 0.108,
+    "end": 1.743,
+    "words": [
+     [
+      "Here's",
+      0.11
+     ],
+     [
+      "that",
+      0.44
+     ],
+     [
+      "payment",
+      0.69
+     ],
+     [
+      "on",
+      1.12
+     ],
+     [
+      "Stellar",
+      1.27
+     ]
+    ]
+   },
+   {
+    "text": "It's a normal USDC payment, with the memo an exchange needs to credit me.",
+    "start": 2.103,
+    "end": 6.442,
+    "words": [
+     [
+      "It's",
+      2.1
+     ],
+     [
+      "a",
+      2.24
+     ],
+     [
+      "normal",
+      2.31
+     ],
+     [
+      "USDC",
+      2.74
+     ],
+     [
+      "payment",
+      3.4
+     ],
+     [
+      "with",
+      4.15
+     ],
+     [
+      "the",
+      4.29
+     ],
+     [
+      "memo",
+      4.38
+     ],
+     [
+      "an",
+      4.82
+     ],
+     [
+      "exchange",
+      4.94
+     ],
+     [
+      "needs",
+      5.56
+     ],
+     [
+      "to",
+      5.82
+     ],
+     [
+      "credit",
+      5.91
+     ],
+     [
+      "me",
+      6.18
+     ]
+    ]
+   }
+  ]
+ },
+ "how": {
+  "seconds": 15.192,
+  "cues": [
+   {
+    "text": "How does it work?",
+    "start": 0.084,
+    "end": 0.901,
+    "words": [
+     [
+      "How",
+      0.08
+     ],
+     [
+      "does",
+      0.22
+     ],
+     [
+      "it",
+      0.35
+     ],
+     [
+      "work",
+      0.46
+     ]
+    ]
+   },
+   {
+    "text": "A Soroban contract holds the refund, and checks my passkey itself.",
+    "start": 1.262,
+    "end": 5.349,
+    "words": [
+     [
+      "A",
+      1.26
+     ],
+     [
+      "Soroban",
+      1.32
+     ],
+     [
+      "contract",
+      1.85
+     ],
+     [
+      "holds",
+      2.37
+     ],
+     [
+      "the",
+      2.63
+     ],
+     [
+      "refund",
+      2.73
+     ],
+     [
+      "and",
+      3.68
+     ],
+     [
+      "checks",
+      3.87
+     ],
+     [
+      "my",
+      4.19
+     ],
+     [
+      "passkey",
+      4.34
+     ],
+     [
+      "itself",
+      4.82
+     ]
+    ]
+   },
+   {
+    "text": "It only pays the address and the amount I signed.",
+    "start": 5.733,
+    "end": 8.017,
+    "words": [
+     [
+      "It",
+      5.73
+     ],
+     [
+      "only",
+      5.83
+     ],
+     [
+      "pays",
+      6.06
+     ],
+     [
+      "the",
+      6.37
+     ],
+     [
+      "address",
+      6.47
+     ],
+     [
+      "and",
+      6.96
+     ],
+     [
+      "the",
+      7.13
+     ],
+     [
+      "amount",
+      7.2
+     ],
+     [
+      "I",
+      7.45
+     ],
+     [
+      "signed",
+      7.54
+     ]
+    ]
+   },
+   {
+    "text": "For an exchange, a one-time account passes the money on, with the memo.",
+    "start": 8.438,
+    "end": 12.404,
+    "words": [
+     [
+      "For",
+      8.44
+     ],
+     [
+      "an",
+      8.58
+     ],
+     [
+      "exchange",
+      8.65
+     ],
+     [
+      "a",
+      9.48
+     ],
+     [
+      "one-time",
+      9.56
+     ],
+     [
+      "account",
+      10.07
+     ],
+     [
+      "passes",
+      10.4
+     ],
+     [
+      "the",
+      10.85
+     ],
+     [
+      "money",
+      10.95
+     ],
+     [
+      "on",
+      11.29
+     ],
+     [
+      "with",
+      11.69
+     ],
+     [
+      "the",
+      11.85
+     ],
+     [
+      "memo",
+      11.94
+     ]
+    ]
+   },
+   {
+    "text": "There's no admin, and no upgrade key.",
+    "start": 12.752,
+    "end": 14.856,
+    "words": [
+     [
+      "There's",
+      12.75
+     ],
+     [
+      "no",
+      12.96
+     ],
+     [
+      "admin",
+      13.28
+     ],
+     [
+      "and",
+      13.75
+     ],
+     [
+      "no",
+      13.91
+     ],
+     [
+      "upgrade",
+      14.13
+     ],
+     [
+      "key",
+      14.5
+     ]
+    ]
+   }
+  ]
+ },
+ "who": {
+  "seconds": 8.04,
+  "cues": [
+   {
+    "text": "It's made for payment companies that let shops take stablecoins.",
+    "start": 0.096,
+    "end": 3.293,
+    "words": [
+     [
+      "It's",
+      0.1
+     ],
+     [
+      "made",
+      0.26
+     ],
+     [
+      "for",
+      0.52
+     ],
+     [
+      "payment",
+      0.64
+     ],
+     [
+      "companies",
+      0.99
+     ],
+     [
+      "that",
+      1.47
+     ],
+     [
+      "let",
+      1.59
+     ],
+     [
+      "shops",
+      1.73
+     ],
+     [
+      "take",
+      2.15
+     ],
+     [
+      "stablecoins",
+      2.37
+     ]
+    ]
+   },
+   {
+    "text": "Two contract calls: one at checkout, and one for each refund.",
+    "start": 3.678,
+    "end": 7.704,
+    "words": [
+     [
+      "Two",
+      3.68
+     ],
+     [
+      "contract",
+      3.89
+     ],
+     [
+      "calls",
+      4.35
+     ],
+     [
+      "one",
+      5.32
+     ],
+     [
+      "at",
+      5.49
+     ],
+     [
+      "checkout",
+      5.59
+     ],
+     [
+      "and",
+      6.24
+     ],
+     [
+      "one",
+      6.38
+     ],
+     [
+      "for",
+      6.69
+     ],
+     [
+      "each",
+      6.96
+     ],
+     [
+      "refund",
+      7.18
+     ]
+    ]
+   }
+  ]
+ },
+ "outro": {
+  "seconds": 3.192,
+  "cues": [
+   {
+    "text": "Backstub.",
+    "start": 0.084,
+    "end": 0.613,
+    "words": [
+     [
+      "Backstub",
+      0.08
+     ]
+    ]
+   },
+   {
+    "text": "Crypto refunds that reach the buyer.",
+    "start": 0.974,
+    "end": 2.849,
+    "words": [
+     [
+      "Crypto",
+      0.97
+     ],
+     [
+      "refunds",
+      1.32
+     ],
+     [
+      "that",
+      1.92
+     ],
+     [
+      "reach",
+      2.09
+     ],
+     [
+      "the",
+      2.33
+     ],
+     [
+      "buyer",
+      2.43
+     ]
+    ]
+   }
+  ]
+ }
+}

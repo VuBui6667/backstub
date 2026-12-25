@@ -1,0 +1,6 @@
+node_modules/
+out/
+.frames/
+.venv/
+public/rec/
+public/vo/
