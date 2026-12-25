@@ -452,13 +452,13 @@ async function landed(hash) {
 }
 let tidying;
 /** Looks after unfinished trips for a minute or so. */
-function tidy(n = 6) {
+function tidy(n = 10) {
   clearTimeout(tidying);
   live
     .rescue()
     .catch(() => {})
     .then(() => {
-      if (n > 1 && trips().length) tidying = setTimeout(tidy, 8000, n - 1);
+      if (n > 1 && trips().length) tidying = setTimeout(tidy, 5000, n - 1);
     });
 }
 /** The money is there. The entry stays until the one-time account is closed too. */

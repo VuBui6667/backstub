@@ -412,7 +412,7 @@ try {
     const there = () => fetch('https://horizon-testnet.stellar.org/accounts/' + hop).then(r => r.status);
     if ((await there()) !== 200) throw new Error('the dust should have kept the account open');
     await p.reload();
-    for (let i = 0; i < 20 && (await there()) === 200; i++) await p.waitForTimeout(1500);
+    for (let i = 0; i < 40 && (await there()) === 200; i++) await p.waitForTimeout(1500);
     if ((await there()) !== 404) throw new Error('one-time account still open');
     say('next visit closed the one-time account');
     await p.reload();

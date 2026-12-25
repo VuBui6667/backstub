@@ -71,14 +71,19 @@ const inLine = (k, job) => {
 };
 async function settle(tx, hash) {
   // Cloudflare allows 50 outgoing requests per call, so don't ask too often.
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0, last = 18; i < last; i++) {
     await sleep(i < 10 ? 800 : 3000);
     // One lost answer says nothing about the transaction. Keep asking.
     const r = await rpc.getTransaction(hash).catch(() => ({}));
     if (r.status === 'SUCCESS') return r;
     if (r.status === 'FAILED') throw new Say('Something else changed at the same moment. Try again.', 502);
     // Now and then one gets dropped on the way. It's the same transaction, so it can't count twice.
-    if (i % 5 === 4) await rpc.sendTransaction(tx).catch(() => {});
+    if (i % 5 !== 4) continue;
+    const s = await rpc.sendTransaction(tx).catch(() => null);
+    // Its sequence number is used up: it either happened just now, or another one took its place
+    // and it never will. A few more looks tell which.
+    if (s?.status === 'ERROR' && JSON.stringify(s.errorResult?.result ?? '').includes('bad_seq'))
+      last = Math.min(last, i + 4);
   }
   throw new Say('Stellar is taking too long to answer. Try again in a moment.', 504);
 }
