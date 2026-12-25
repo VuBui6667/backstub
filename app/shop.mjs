@@ -6,12 +6,13 @@ import * as S from '@stellar/stellar-sdk';
 import place from './contract.json' with { type: 'json' };
 
 const CONTRACT = place.contract;
-let shop, relay, exchange, wallet, lanes, hopLanes;
+let shop, relay, exchange, wallet, lanes, hopLanes, secret;
 /** Takes one random seed, or the accounts that setup.mjs made. */
 export function openShop({ seed, accounts }) {
   if (!accounts && !(seed?.length >= 32)) throw new Error('BACKSTUB_SEED needs at least 32 random characters.');
   const derive = (from, k) => S.Keypair.fromRawEd25519Seed(crypto.createHmac('sha256', from).update('backstub:' + k).digest());
   [shop, relay, exchange, wallet] = ['shop', 'relay', 'exchange', 'wallet'].map(k => accounts ? S.Keypair.fromSecret(accounts[k]) : derive(seed, k));
+  secret = seed ?? accounts.shop;
   // An account can only have one transaction on its way. With several accounts
   // to send from, people using the shop at the same time don't wait for each other.
   const many = kind => [1, 2, 3, 4].map(n => derive(seed ?? accounts.relay, kind + n));
@@ -70,10 +71,11 @@ async function push(tx) {
   try { return { hash: sent.hash, result: await settle(tx, sent.hash) }; }
   catch (e) { used.delete(tx.source); throw e; }
 }
-const send = (from, ops, finish = tx => tx) => inLine(from.publicKey(), async () => {
+const send = (from, ops, { finish = tx => tx, memo } = {}) => inLine(from.publicKey(), async () => {
   for (let n = 1; ; n++) {
     const b = new S.TransactionBuilder(await next(from.publicKey()), { fee: '100000', networkPassphrase: NET }).setTimeout(EXPIRES);
     ops.forEach(o => b.addOperation(o));
+    if (memo) b.addMemo(S.Memo.text(memo));
     const tx = await finish(b.build());
     tx.sign(from);
     // Busy means it was never accepted, so sending a new one can't do it twice.
@@ -81,12 +83,13 @@ const send = (from, ops, finish = tx => tx) => inLine(from.publicKey(), async ()
     await sleep(1500 * n);
   }
 });
-/** Calls the contract from whichever lane is free. */
-async function invoke(op) {
+/** Sends from whichever lane is free. */
+async function onLane(ops, how) {
   const lane = lanes.reduce((a, b) => b.busy < a.busy ? b : a);
   lane.busy++;
-  try { return await send(lane.k, [op], tx => authorize(tx, op)); } finally { lane.busy--; }
+  try { return await send(lane.k, ops, how); } finally { lane.busy--; }
 }
+const invoke = op => onLane([op], { finish: tx => authorize(tx, op) });
 /** Adds what the contract needs: the shop's approval, if it asks for one, and the resources. */
 async function authorize(tx, op) {
   const from = t => new S.TransactionBuilder(new S.Account(t.source, String(BigInt(t.sequence) - 1n)), { fee: '100000', networkPassphrase: NET }).setTimeout(EXPIRES);
@@ -137,23 +140,26 @@ async function stub(id) {
 
 // ---- test money goes round in a circle ----
 const usdcOf = async k => Number((await horizon.loadAccount(k)).balances.find(b => b.asset_code === 'USDC' && b.asset_issuer === USDC.issuer)?.balance ?? 0);
-/** Waits only if the shop can't pay this refund. Running low, it tops up while nobody waits. */
-async function stock(need) {
-  const has = await usdcOf(shop.publicKey());
-  if (has < need) return refill(need);
-  if (has < 600) refill(600).catch(e => console.error('refill', e.message));
+/** Waits only if this account can't pay right now. Running low, it tops up while nobody waits. */
+async function stock(k, need) {
+  const has = await usdcOf(k.publicKey());
+  if (has < need) return refill(k, need);
+  if (has < ENOUGH) refill(k, ENOUGH).catch(e => console.error('refill', e.message));
 }
-const refill = need => inLine('refill', async () => {
-  if (await usdcOf(shop.publicKey()) >= need) return;
-  for (const k of [exchange, wallet]) {
-    const has = await usdcOf(k.publicKey());
-    if (has > 0) await send(k, [S.Operation.payment({ destination: shop.publicKey(), asset: USDC, amount: has.toFixed(7) })]);
+const ENOUGH = 600;
+const refill = (k, need) => inLine('refill', async () => {
+  const to = k.publicKey();
+  if (await usdcOf(to) >= need) return;
+  for (const other of [wallet, shop, exchange]) {
+    if (other === k) continue;
+    const spare = await usdcOf(other.publicKey()) - (other === wallet ? 0 : ENOUGH);
+    if (spare > 0) await send(other, [S.Operation.payment({ destination: to, asset: USDC, amount: spare.toFixed(7) })]);
   }
-  if (await usdcOf(shop.publicKey()) >= need) return;
+  if (await usdcOf(to) >= need) return;
   // Refunds nobody collects stay on their stubs, so now and then buy more with free test XLM.
-  const k = S.Keypair.random();
-  if (!(await fetch('https://friendbot.stellar.org?addr=' + k.publicKey())).ok) throw new Say('The demo shop is out of test money. Try again later.', 503);
-  await send(k, [S.Operation.pathPaymentStrictSend({ sendAsset: S.Asset.native(), sendAmount: '9000', destination: shop.publicKey(), destAsset: USDC, destMin: String(need), path: [] })]);
+  const rich = S.Keypair.random();
+  if (!(await fetch('https://friendbot.stellar.org?addr=' + rich.publicKey())).ok) throw new Say('The demo is out of test money. Try again later.', 503);
+  await send(rich, [S.Operation.pathPaymentStrictSend({ sendAsset: S.Asset.native(), sendAmount: '9000', destination: to, destAsset: USDC, destMin: String(need), path: [] })]);
 });
 
 // Opening stubs and one-time accounts uses up XLM. Top up long before it runs out.
@@ -183,7 +189,8 @@ async function prepare() {
   // The way Stellar accounts say "payments to me need a memo" (SEP-29), as exchanges do.
   const flag = 'config.memo_required', ex = await horizon.loadAccount(exchange.publicKey());
   if (!ex.data_attr[flag]) await send(exchange, [S.Operation.manageData({ name: flag, value: '1' })]);
-  await refill(120);
+  await refill(exchange, 120);
+  await refill(shop, 120);
 }
 let ready;
 export const prepared = () => ready ??= prepare().catch(e => { ready = null; console.error('prepare', e); throw new Say('The demo shop is still opening. Try again in a minute.', 503); });
@@ -205,10 +212,31 @@ const api = {
   async config() {
     return { relay: relay.publicKey(), exchange: exchange.publicKey(), wallet: wallet.publicKey() };
   },
-  async open({ key }) {
-    const k = hex(key, 65);
+  // The test exchange pays for the order from the wallet all its customers share. The
+  // buyer's browser makes up `order` and tells only the shop, which turns it into the
+  // memo to pay with. So nobody else can claim this payment as theirs.
+  async pay({ order }) {
+    const memo = orderMemo(order);
+    if (!orders.has(order)) {
+      const paying = stock(exchange, Number(PAID) / 1e7).then(() => onLane(
+        [S.Operation.payment({ source: exchange.publicKey(), destination: shop.publicKey(), asset: USDC, amount: '120' })],
+        { memo, finish: tx => { tx.sign(exchange); return tx; } }));
+      orders.set(order, paying);
+      paying.catch(() => orders.delete(order));
+    }
+    return { hash: (await orders.get(order)).hash, from: exchange.publicKey(), memo };
+  },
+  // The payment's own hash is the order hash, so a payment can only open one stub.
+  async open({ key, order, payment }) {
+    const k = hex(key, 65), hash = hex(payment, 32), got = await received(payment, orderMemo(order));
     topUp();
-    const r = await invoke(contract.call('open', addr(shop.publicKey()), bytes(crypto.randomBytes(32)), i128(PAID), bytes(k)));
+    let r;
+    try { r = await invoke(contract.call('open', addr(shop.publicKey()), bytes(hash), i128(got), bytes(k))); }
+    catch (e) {
+      // It's open already: the answer got lost last time. The buyer's browser checks whose it is.
+      if (e.contract !== '#1') throw e;
+      return { id: Buffer.from(await simulate(contract.call('stub_id', addr(shop.publicKey()), bytes(hash)))).toString('hex'), hash: null };
+    }
     return { id: Buffer.from(S.scValToNative(r.result.returnValue)).toString('hex'), hash: r.hash };
   },
   // `had` is the total the caller last saw refunded. The contract refuses a refund
@@ -219,7 +247,7 @@ const api = {
     return inLine('refund' + id, async () => {
       const paid = async () => (await stub(sid)).refunded === before + n;
       if (await paid()) return { hash: null, already: true };
-      if (n <= PAID) await stock(Number(n) / 1e7);
+      if (n <= PAID) await stock(shop, Number(n) / 1e7);
       try { return { hash: (await invoke(contract.call('refund', bytes(sid), i128(n), i128(before)))).hash }; }
       catch (e) { if (await paid().catch(() => false)) return { hash: null, already: true }; throw e; }
     });
@@ -289,6 +317,17 @@ const api = {
     return finish(then);
   },
 };
+const orders = new Map(); // payments made this hour, so asking twice pays once
+const orderMemo = order => 'LG-' + crypto.createHmac('sha256', secret).update('order:' + hex(order, 16).toString('hex')).digest('hex').slice(0, 12);
+/** What a payment brought in for this order. */
+async function received(hash, memo) {
+  const r = await rpc.getTransaction(hash);
+  if (r.status !== 'SUCCESS') throw new Say('Stellar can’t find that payment. Restart the demo and pay again.', 422);
+  const tx = S.TransactionBuilder.fromXDR(r.envelopeXdr.toXDR('base64'), NET), said = Buffer.from(tx.memo?.value ?? '').toString();
+  const sum = (tx.operations ?? []).filter(o => o.type === 'payment' && o.destination === shop.publicKey() && o.asset.equals(USDC)).reduce((n, o) => n + BigInt(o.amount.replace('.', '')), 0n);
+  if (said !== memo || !sum) throw new Say('That payment isn’t for this order.', 422);
+  return sum;
+}
 /** Checks what a one-time account signed: a USDC payment, and closing itself into the relay. */
 function onward(xdr, close) {
   const pay = xdr === undefined ? null : parse(xdr), shut = parse(close), source = shut.source;
@@ -343,10 +382,10 @@ export async function answer(q, who) {
     const name = path.match(/^\/api\/(\w+)$/)?.[1];
     if (q.method !== 'POST' || !Object.hasOwn(api, name ?? '')) return out(404, { error: 'Not found.' });
     const now = Math.floor(Date.now() / 36e5);
-    if (now !== hour) { hits.clear(); hops.clear(); hour = now; }
-    // Opening a stub costs the most, and everyone waits in the same line for it.
+    if (now !== hour) { hits.clear(); hops.clear(); orders.clear(); hour = now; }
+    // These two cost the most.
     const count = k => { hits.set(k, (hits.get(k) ?? 0) + 1); return hits.get(k); };
-    if (count(who) > 600 || name === 'open' && count(who + ' open') > 90) throw new Say('Too many tries. Come back in an hour.', 429);
+    if (count(who) > 600 || (name === 'open' || name === 'pay') && count(who + ' ' + name) > 90) throw new Say('Too many tries. Come back in an hour.', 429);
     const raw = await q.text();
     if (raw.length > 20000) throw new Say('Too large.', 413);
     let body;

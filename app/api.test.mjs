@@ -12,12 +12,13 @@ const post = async (name, body, raw) => {
   return { status: r.status, ...(await r.json()) };
 };
 const key = () => crypto.createECDH('prime256v1').generateKeys('hex');
+const pay = async () => { const order = crypto.randomBytes(16).toString('hex'); return { order, payment: (await post('pay', { order })).hash }; };
 before(async () => {
   // Set BACKSTUB_URL to test a server that is already running.
   if (!process.env.BACKSTUB_URL) { ({ server } = await import('./server.mjs')); await new Promise(r => server.listen(0, r)); }
   url = (process.env.BACKSTUB_URL ?? `http://localhost:${server.address().port}/`) + 'api/';
   conf = await post('config');
-  id = (await post('open', { key: key() })).id;
+  id = (await post('open', { key: key(), ...await pay() })).id;
 });
 after(() => { server?.close(); server?.closeAllConnections(); });
 
@@ -85,6 +86,14 @@ test('a refund that Stellar goes quiet on still pays once', { skip: !!process.en
     assert.ok(first.hash && lost > 2);
     assert.ok(again.already);
   } finally { S.rpc.Server.prototype.getTransaction = real; }
+});
+test('a stub needs a payment, and each payment opens one', async () => {
+  const mine = await pay(), other = crypto.randomBytes(16).toString('hex');
+  assert.equal((await post('pay', { order: mine.order })).hash, mine.payment, 'asking twice pays once');
+  assert.equal((await post('open', { key: key(), order: other, payment: mine.payment })).status, 422, 'someone else’s payment');
+  assert.equal((await post('open', { key: key(), order: mine.order, payment: '00'.repeat(32) })).status, 422, 'no such payment');
+  const one = await post('open', { key: key(), ...mine }), two = await post('open', { key: key(), ...mine });
+  assert.ok(one.hash); assert.equal(two.hash, null); assert.equal(two.id, one.id);
 });
 test('a refund based on an old total is refused', async () => {
   assert.equal((await post('refund', { id, amount: '50000000', had: '0' })).contract, '#13');

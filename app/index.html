@@ -255,9 +255,13 @@ svg.i {
   display: flex;
   flex-direction: column;
 }
+.why .who {
+  white-space: nowrap;
+  color: inherit;
+}
 .pro {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
 .pro span {
@@ -1283,7 +1287,9 @@ blockquote a {
       kept: {},
       addr: '',
       memo: '',
-      log: [['Paid from an exchange account', 0]],
+      log: [],
+      bought: 0,
+      payer: '',
       att: {},
       err: '',
       sheet: '',
@@ -1300,7 +1306,7 @@ blockquote a {
   let S = fresh(),
     shown = 0,
     lastN = -1,
-    lines = 1,
+    lines = 0,
     hit = 0;
   const esc = (x) => String(x).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'),
     m = (c) => (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }),
@@ -1341,11 +1347,18 @@ blockquote a {
   const WHY = { signature: 'invalid signature', '#4': '#4 over the limit' };
   const done3 = () => Object.keys(S.att).length == 3;
   const V = [
-    () => [
-      'Crypto refunds that reach the buyer',
-      'You’re Maya. You paid for this lamp from your exchange account. Thousands of people share the exchange’s wallet, so a refund sent back there can get lost. Save a stub only you can cash in.',
-      '<button class="b m" data-a="add">Save my refund stub</button>' + err(),
-    ],
+    () =>
+      S.bought
+        ? [
+            'Paid, from a shared wallet',
+            `The shop sees who paid: ${S.payer ? `<a href="${TX.replace('/tx/', '/account/') + esc(S.payer)}" class="who" target="_blank" rel="noopener">${esc(S.payer.slice(0, 6) + '…' + S.payer.slice(-6))}</a>` : 'an address'}. But that’s the exchange’s wallet, and thousands of customers share it. A refund sent back there can get lost. Save a stub only you can cash in.`,
+            '<button class="b m" data-a="add">Save my refund stub</button>' + err(),
+          ]
+        : [
+            'Crypto refunds that reach the buyer',
+            'Pay from an exchange, and a refund can get lost on its way back. See how a stub fixes that: you’re Maya, buying this lamp with USDC from your exchange account.',
+            `<button class="b m" data-a="buy" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Paying on Stellar…' : 'Pay 120.00 USDC'}</button>${err()}`,
+          ],
     () => [
       S.linked ? 'No refund on this stub yet' : 'Maya returns the lamp',
       S.linked
@@ -1375,17 +1388,18 @@ blockquote a {
   ];
   function draw() {
     const n = step(),
+      at = n ? n + 1 : S.bought,
       v = V[n]();
     $('cta').disabled = !!(S.busy || S.try);
-    $('cta').innerHTML = n ? 'Restart<span class="w"> demo</span>' : 'Try<span class="w"> the demo</span>';
+    $('cta').innerHTML = n || S.bought ? 'Restart<span class="w"> demo</span>' : 'Try<span class="w"> the demo</span>';
     const moved = lastN >= 0 && n != lastN,
       wasOpen = !!document.querySelector('.sheet');
     $('L').innerHTML =
-      `<div class="pro" aria-label="Progress">${['Stub', 'Refund', 'Attack', 'Collect'].map((x, k) => `<span class="${k <= n ? 'y' : ''}">${x}${(k < n || n == 4) && (k != 2 || done3()) ? I('ck') : ''}</span>`).join('')}</div><i class="sp"></i><div class="go st${n} ${n == lastN ? 'q' : ''}"><h1 tabindex="-1">${v[0]}</h1><p class="why">${v[1]}</p><div class="do">${v[2]}</div></div>`;
+      `<div class="pro" aria-label="Progress">${['Pay', 'Stub', 'Refund', 'Attack', 'Collect'].map((x, k) => `<span class="${k <= at ? 'y' : ''}">${x}${(k < at || n == 4) && (k != 3 || done3()) ? I('ck') : ''}</span>`).join('')}</div><i class="sp"></i><div class="go st${n} ${n == lastN ? 'q' : ''}"><h1 tabindex="-1">${v[0]}</h1><p class="why">${v[1]}</p><div class="do">${v[2]}</div></div>`;
     const L = S.log,
       k = Math.max(0, L.length - 7);
     $('R').innerHTML =
-      `<div class="rc rc${n} ${hit ? 'hit' : ''}"><div class="ln hdr"><b>Lumen Goods</b><b>Order 1042</b></div><div class="pic">${lamp}${n == 4 ? '<span class="stamp">Collected</span>' : ''}</div><div class="ln it"><span>Dome table lamp</span><span>120.00</span></div><hr>${L.slice(
+      `<div class="rc rc${n} ${hit ? 'hit' : ''}"><div class="ln hdr"><b>Lumen Goods</b><b>Order 1042</b></div><div class="pic">${lamp}${n == 4 ? '<span class="stamp">Collected</span>' : ''}</div><div class="ln it"><span>Dome table lamp</span><span>120.00</span></div>${L.length ? '<hr>' : ''}${L.slice(
         k,
       )
         .map(
@@ -1394,12 +1408,12 @@ blockquote a {
         )
         .join(
           '',
-        )}<hr><div class="tot"><span>${n == 4 ? 'USDC collected' : S.pass ? 'USDC on this stub' : 'USDC paid'}</span><b id="am">${m(n == 4 ? S.got : S.pass ? bal() : T)}</b></div></div>`;
+        )}<hr><div class="tot"><span>${n == 4 ? 'USDC collected' : S.pass ? 'USDC on this stub' : S.bought ? 'USDC paid' : 'USDC to pay'}</span><b id="am">${m(n == 4 ? S.got : S.pass ? bal() : T)}</b></div></div>`;
     $('M').innerHTML = S.sheet
       ? `<div class="sheet ${S.ok == 2 ? 'fin' : ''} ${wasOpen ? 'was' : ''}"><div role="dialog" aria-modal="true" aria-labelledby="sh"><div class="fid f${S.ok} ${W && S.ok == 1 && /…$/.test(S.say) ? 'net' : ''}" aria-hidden="true"><svg viewBox="0 0 64 64"><rect class="fr" x="6" y="6" width="52" height="52" rx="15" pathLength="100"/><path class="tk" pathLength="100" d="M20 33.500l8.500 8.500L45 24"/></svg><svg class="ft2" viewBox="0 0 64 64"><path d="M23 25v5M41 25v5M33 25v9.500h-3M23.500 41.500c4.800 4.300 12.200 4.300 17 0"/></svg></div><h3 id="sh" aria-live="polite">${S.ok == 2 ? 'Done' : S.ok ? (W ? 'One moment' : 'Checking it’s you') : S.sheet == 'add' ? 'Confirm it’s you' : S.sheet == 'spare' ? 'Add a spare device' : `Send ${m(bal())} USDC?`}</h3><p class="mute" role="status">${S.say && S.ok == 1 ? esc(S.say) : S.sheet == 'add' ? (S.ok == 2 ? 'The stub is locked to you.' : 'Your face, fingerprint or device PIN locks the stub to you.') : S.sheet == 'spare' ? (S.ok == 2 ? 'Either device can collect now.' : 'Use another phone, laptop or security key. Your first device approves it.') : `To ${esc(short())}${S.to == 'ex' ? ', memo ' + esc(S.memo.trim()) : '. No memo, so not for an exchange address.'}`}</p>${err(1)}<button class="b" data-a="yes" ${S.ok ? 'disabled' : ''}>Continue</button><button class="b s" data-a="close" ${S.ok == 2 || (W && S.ok) ? 'disabled' : ''}>Cancel</button><small class="mute">${W ? 'Your device asks for this, not Backstub.' : 'Simulated here. Your camera stays off.'}</small></div></div>`
       : '';
     for (const q of ['.top', '#demo', '#why', '#rules']) document.querySelector(q).inert = !!S.sheet;
-    document.documentElement.classList.toggle('s0', !n);
+    document.documentElement.classList.toggle('s0', !n && !S.bought);
     if (moved && !S.sheet) document.querySelector('h1').focus({ preventScroll: true });
     hit = 0;
     lastN = n;
@@ -1430,8 +1444,20 @@ blockquote a {
       log(`Refunded ${m(c)} to the stub`);
     },
     top() {
-      step() ? A.reset() : (S.sheet = 'add');
+      step() || S.bought ? A.reset() : A.buy();
       scrollTo(0, 0);
+    },
+    buy() {
+      const z = S,
+        paid = (d) => {
+          Object.assign(z, d, { busy: '' });
+          if (S !== z) return;
+          draw();
+          document.querySelector('[data-a=add]')?.focus({ preventScroll: true });
+        };
+      if (!W) return paid({ bought: 1, log: [['Paid from an exchange account', 0, '']] });
+      S.busy = 'pay';
+      W.then((l) => l.pay()).then(paid, fail(z));
     },
     add: () => (S.sheet = 'add'),
     close() {
@@ -1453,7 +1479,7 @@ blockquote a {
     },
     reset() {
       S = fresh();
-      lines = 1;
+      lines = 0;
       W?.then((l) => l.forget());
     },
     yes() {

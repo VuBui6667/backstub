@@ -53,6 +53,8 @@ try {
   const { p, tap, h1, shot, cdp } = me;
   const first = await me.device('internal');
   await p.goto(url);
+  await tap('.do [data-a=buy]'); await h1('Paid, from a shared wallet'); say('paid from the exchange'); await shot('paid');
+  await p.reload(); await h1('Paid, from a shared wallet');
   await tap('.do [data-a=add]'); await tap('[data-a=yes]'); await h1('Maya returns'); say('stub opened');
   if (phone) await tap('[data-q="60.00"]');
   if (mode === 'apart') {
@@ -62,7 +64,7 @@ try {
     const tab = await me.ctx.newPage(), c2 = await me.ctx.newCDPSession(tab);
     await c2.send('WebAuthn.enable'); await c2.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
     await tab.goto(url); await tab.locator('h1', { hasText: 'Maya returns' }).waitFor({ timeout: 30000 });
-    await tab.locator('#cta').click(); await tab.locator('.do [data-a=add]').click(); await tab.locator('[data-a=yes]').click();
+    await tab.locator('#cta').click(); await tab.locator('.do [data-a=buy]').click(); await tab.locator('.do [data-a=add]').click(); await tab.locator('[data-a=yes]').click();
     await tab.locator('h1', { hasText: 'Maya returns' }).waitFor({ timeout: 60000 }); const two = tab.url();
     if (one === two) throw new Error('same stub twice');
     say('second tab, second stub');

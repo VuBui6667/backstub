@@ -95,6 +95,7 @@ const dropTrip = t => localStorage.setItem(TK, JSON.stringify(trips().filter(x =
 
 const asked = e => e?.name === 'NotAllowedError' ? new Error('Not approved. Try again when you’re ready.') : e;
 
+const PAIDLOG = p => ['Paid from an exchange account', 0, p.hash];
 const live = {
   keep: page => cur && save({ page }),
   forget: startAfresh,
@@ -104,7 +105,10 @@ const live = {
   async resume() {
     tidy();
     const asked = new URLSearchParams(location.search).get('stub'), id = asked ?? read(LAST);
-    if (!id) return;
+    if (!id) {
+      const { paid } = load();
+      return paid && { bought: 1, payer: paid.from, log: [PAIDLOG(paid)] };
+    }
     if (!/^[0-9a-f]{64}$/.test(id)) throw new Error('That stub link is broken. Copy it again.');
     let news;
     try { news = await live.look(id); }
@@ -152,8 +156,16 @@ const live = {
   },
   async sample(to) { const c = await config(); return { addr: to === 'ex' ? c.exchange : c.wallet, memo: to === 'ex' ? '555001' : '' }; },
 
+  /** Pays for the order from the test exchange. Asking again for the same order pays once. */
+  async pay() {
+    if (!load().order) save({ order: hex(crypto.getRandomValues(new Uint8Array(16))) });
+    const paid = await post('pay', { order: load().order });
+    save({ paid });
+    return { bought: 1, payer: paid.from, log: [PAIDLOG(paid)] };
+  },
+
   async open(say) {
-    let { creds } = load(), stub = cur;
+    let { creds, order, paid } = load(), stub = cur;
     if (!creds) {
       say('Confirm on your device.');
       creds = [await newPasskey('Lumen Goods, order 1042')];
@@ -161,7 +173,7 @@ const live = {
     }
     say('Opening the stub on Stellar…');
     if (!stub) {
-      const r = await post('open', { key: creds[0].key });
+      const r = await post('open', { key: creds[0].key, order, payment: paid.hash });
       stub = r.id;
       // Don't trust the shop: the stub has to be locked to this passkey, and only this one.
       const s = await readStub(stub);

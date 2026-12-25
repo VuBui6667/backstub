@@ -41,10 +41,10 @@ shop would offer it to people who pay from an exchange, not to everyone.
 
 ## How it works
 
-| 1. The buyer saves a stub at checkout | 2. The shop refunds the stub |
+| 1. The buyer pays, then saves a stub | 2. The shop refunds the stub |
 |---|---|
-| <img src="docs/1-save.jpg" alt="The page asks for a face, fingerprint or device PIN to save the stub"> | <img src="docs/2-refund.jpg" alt="The shop types an amount and refunds the stub, with no address field"> |
-| A fingerprint, face or device PIN. No wallet, and no crypto for fees. | Nobody asks for an address, so there is none to get wrong. |
+| <img src="docs/1-save.jpg" alt="The shop has been paid from an address that an exchange shares between its customers"> | <img src="docs/2-refund.jpg" alt="The shop types an amount and refunds the stub, with no address field"> |
+| Paid in USDC from a test exchange. The stub takes a fingerprint, face or device PIN, no wallet, and no crypto for fees. | Nobody asks for an address, so there is none to get wrong. |
 | **3. Nobody else can take it** | **4. The buyer collects** |
 | <img src="docs/3-attack.jpg" alt="Three attacks, each refused by the contract"> | <img src="docs/4-collect.jpg" alt="The refund has arrived, with its deposit memo"> |
 | Try it yourself in the demo. The contract refuses all three attacks. | To an exchange account with its deposit memo, or to their own wallet. |
@@ -105,6 +105,11 @@ The shop makes two contract calls. [`app/shop.mjs`](app/shop.mjs) shows both.
 |---|---|
 | Checkout | `open(shop, order_hash, amount, buyer_key)` returns the stub ID |
 | Refund | `refund(stub_id, amount, refunded_before)`, as often as needed up to the order amount |
+
+The shop should see the payment arrive before it opens a stub. The demo pays from a test exchange,
+with an order memo. `shop.mjs` finds that payment on Stellar, takes the amount from it, and uses
+its transaction hash as `order_hash`. The contract allows one stub per order hash, so one payment
+can't open two.
 
 `refunded_before` is what the shop has refunded on this stub so far. If an answer gets lost, send
 the same call again: the contract refuses a refund that already went through.
@@ -186,7 +191,8 @@ buyer is collecting, and a lost first device.
 - **An exchange address without a memo is only caught if the account says it needs one**
   ([SEP-29](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0029.md)).
 - **Nothing tells the buyer a refund has come in.** They see it when they open their stub.
-- **The shop declares the order amount.** The contract can't see the original payment.
+- **The contract takes the shop's word for the payment.** The demo shop checks it on Stellar
+  first, but the contract itself can't.
 - **It can't** force a shop to refund, settle a dispute, stop staff moving the shop's other
   money, or recover money already sent to the wrong wallet.
 - In the demo, any visitor can play the shop. A real shop's refund call would sit behind
