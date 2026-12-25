@@ -1,4 +1,4 @@
-<a href="https://vubui6667.github.io/backstub/"><img src="docs/video.jpg" alt="Try to steal this refund: the Backstub demo video, 1 minute 58 seconds" width="100%"></a>
+<a href="https://vubui6667.github.io/backstub/"><img src="docs/video.jpg" alt="Try to steal this refund: the Backstub demo video, 2 minutes 12 seconds" width="100%"></a>
 
 # Backstub
 
