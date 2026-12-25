@@ -128,7 +128,7 @@ The buyer's passkey signs each request, so nobody else can send one. Only the se
 what they wrote.
 
 **[Side B](https://vubui6667.github.io/backstub/example/)** is a made-up record store on another website that does exactly this.
-It shows the code next to each step, and its [source](app/example/app.mjs) is one file. The [guide](app/sdk) has the rest.
+It can show the code for each step, and its [source](app/example/app.mjs) is one file. The [guide](app/sdk) has the rest.
 
 ### No app? Use the Refund Desk
 

@@ -19,8 +19,8 @@ const esc = x => String(x).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const steps = [
   {
     title: 'You pay',
-    text: 'It’s test money. Making the accounts takes about 15 seconds.',
-    button: 'Pay 20 USDC',
+    text: 'It’s test money. Paying takes about 15 seconds.',
+    button: 'Buy it with USDC',
     server: `import { backstub } from 'backstub';
 
 const stubs = backstub({
@@ -109,46 +109,48 @@ const paint = code =>
   esc(code).replace(/(\/\/.*)|(&#39;.*?&#39;)|\b(import|from|const|await)\b/g, (x, c, s) =>
     c ? `<span class="c">${x}</span>` : `<span class="${s ? 's' : 'k'}">${x}</span>`,
   );
+const $ = id => document.getElementById(id);
 let at = 0,
-  look = 0, // the step whose code is on the screen
   busy = false,
   fault = '';
-function row(s, i) {
-  const now = i === at;
-  let more = '';
-  if (s.done) more = `<p class="ok">${s.done}</p>`;
-  else if (now) {
-    const text = typeof s.button === 'function' ? s.button() : s.button;
-    more = `<p>${s.text}</p>`;
-    more += s.link
+function action(s, big = '') {
+  const text = typeof s.button === 'function' ? s.button() : s.button;
+  return (
+    (s.link
       ? s.link()
-      : `<button class="go" ${busy ? 'disabled' : ''}>${busy ? '<i></i>Working on it…' : text}</button>`;
-    if (fault) more += `<p class="err" role="alert">${esc(fault)}</p>`;
-  }
-  return `<li class="${s.done ? 'done' : now ? 'now' : ''}" ${now ? 'aria-current="step"' : ''}><span class="n">${s.done ? CHECK : i + 1}</span><h3><button class="t" data-i="${i}" title="See the code">${s.title}</button></h3>${more}</li>`;
+      : `<button class="go ${big}" ${busy ? 'disabled' : ''}>${busy ? '<i></i>Working on it…' : text}</button>`) +
+    (fault ? `<p class="err" role="alert">${esc(fault)}</p>` : '')
+  );
 }
+// The product page, until it's paid.
+const product = () =>
+  `<h1>Slow Tides</h1><p class="kind">Vinyl LP. Nine songs about the sea.</p>
+<p class="price">20.00 USDC</p><p class="about">Pay from an exchange or a wallet.</p>
+${action(steps[0], 'big')}<p class="small">${steps[0].text}</p>`;
+const row = (s, i) =>
+  `<li class="${s.done ? 'done' : i === at ? 'now' : ''}" ${i === at ? 'aria-current="step"' : ''}><span class="n">${s.done ? CHECK : i + 1}</span><h2>${s.title}</h2>${s.done ? `<p class="ok">${s.done}</p>` : i === at ? `<p>${s.text}</p>${action(s)}` : ''}</li>`;
+const order = () => `<h1>Your order</h1><p class="kind">Slow Tides, order 77</p><ol>${steps.map(row).join('')}</ol>`;
 function draw() {
-  const had = document.activeElement?.className;
-  const s = steps[look];
-  document.getElementById('a').innerHTML = steps.map(row).join('');
-  document.getElementById('c').innerHTML =
-    `<h2>${look + 1}. ${s.title}</h2>` +
-    (s.browser ? `<h4>In the browser, from a click</h4><pre tabindex="0">${paint(s.browser)}</pre>` : '') +
-    `<h4>On your server</h4><pre tabindex="0">${paint(s.server)}</pre>`;
+  const had = document.activeElement?.classList.contains('go');
+  const s = steps[at];
+  $('a').classList.toggle('on', at > 0);
+  $('a').innerHTML = at ? order() : product();
+  $('c').innerHTML =
+    `<h2>${s.title}</h2>` +
+    (s.browser ? `<h3>In the browser, from a click</h3><pre tabindex="0">${paint(s.browser)}</pre>` : '') +
+    `<h3>On your server</h3><pre tabindex="0">${paint(s.server)}</pre>`;
   // Drawing again drops the focus, so put it back.
-  if (had === 'go' || had === 't')
-    document.querySelector(had === 't' ? `[data-i="${look}"]` : '.go')?.focus({ preventScroll: true });
+  if (had) document.querySelector('.go')?.focus({ preventScroll: true });
 }
 async function next() {
   // The window has to open straight from the click, so start before drawing.
   const going = steps[at].run();
   busy = true;
   fault = '';
-  look = at;
   draw();
   try {
     steps[at].done = await going;
-    look = ++at;
+    at++;
   } catch (e) {
     fault = e.message;
   }
@@ -157,9 +159,11 @@ async function next() {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (b?.className === 't') {
-    look = +b.dataset.i;
-    draw();
+  if (b?.id === 'flip') {
+    const open = $('c').hidden;
+    $('c').hidden = !open;
+    b.setAttribute('aria-expanded', open);
+    b.textContent = open ? 'See the record' : 'See the code';
   } else if (b && !busy) next();
 });
 draw();

@@ -100,9 +100,9 @@ async function home() {
 async function app() {
   const c = await context(), p = await c.newPage(), li = n => p.locator('li').nth(n);
   await p.goto(EXAMPLE);
-  await li(0).locator('.go').click();
+  await p.locator('.go').click();
   await li(0).locator('.ok').waitFor({ timeout: 90000 });
-  let [w] = await Promise.all([p.waitForEvent('popup'), li(1).locator('.go').click()]);
+  let [w] = await Promise.all([p.waitForEvent('popup'), p.locator('.go').click()]);
   const keysOf = await device(w), closed = w.waitForEvent('close');
   await w.locator('[data-a=save]').click();
   await h1(w, 'Your stub is saved');
@@ -114,7 +114,7 @@ async function app() {
   await wait(800);
   const f = await film(p, 'app');
   const opened = p.waitForEvent('popup');
-  await f.press('li:nth-child(3) .go', 'ask', 'start', 5);
+  await f.press('.go', 'ask', 'start', 5);
   w = await opened;
   await w.setViewportSize({ width: 440, height: 640 });
   await device(w, keys);
