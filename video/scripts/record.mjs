@@ -22,7 +22,8 @@ fs.rmSync(TMP, { recursive: true, force: true }); fs.mkdirSync(TMP, { recursive:
 await p.goto('https://backstub.pages.dev/'); await wait(2500); 
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 93, maxWidth: W * K, maxHeight: H * K, everyNthFrame: 1 });
 on('start');
-await press('.do [data-a=add]', 'save', 'start', 5);
+await press('.do [data-a=buy]', 'pay', 'start', 6); await h1('Paid'); on('paid');
+await press('.do [data-a=add]', 'save', 'paid', 8);
 await press('[data-a=yes]', 'saveYes', 'save', 2.8); await h1('Maya returns'); on('saved');
 await press('[data-a=refund]', 'refund', 'saved', 6.5); await h1('steal'); on('refunded');
 await press('[data-k=nv]', 'nv', 'refunded', 7.5); await press('[data-k=em]', 'em', 'nv', 1.9); await press('[data-k=hi]', 'hi', 'em', 1.7);

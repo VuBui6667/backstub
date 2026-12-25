@@ -1,7 +1,8 @@
 [
  {"id":"hook","say":["You buy a lamp, and pay in USDC straight from your exchange account.","Then you send it back.","The shop refunds the address that paid.","But that address is the exchange's shared wallet.","Thousands of customers use it, so your refund can get lost."]},
  {"id":"stat","say":["This isn't rare.","At the payment company Orbital, about seventy percent of stablecoin checkouts came straight from exchanges.","And Stripe warns shops that these buyers might not get refunded money back."]},
- {"id":"save","say":["This is Backstub, live on Stellar's test network.","When I pay, I save a refund stub.","It takes a fingerprint, a face, or a PIN.","No wallet, and no crypto for fees."]},
+ {"id":"pay","say":["This is Backstub, live on Stellar's test network.","I pay for the lamp, from a test exchange.","And all the shop can see is the exchange's shared wallet."]},
+ {"id":"save","say":["So I save a refund stub.","It takes a fingerprint, a face, or a PIN.","No wallet, and no crypto for fees."]},
  {"id":"refund","say":["I return the lamp.","Now I'm the shop, and I refund the stub.","Nobody asks for an address, so there's none to get wrong."]},
  {"id":"attack","say":["Now let's try to steal it.","A dishonest employee.","A hacked inbox.","And a refund ten times too big.","The contract on Stellar refuses all three."]},
  {"id":"collect","say":["I'm the buyer again, and I want it on my exchange account.","I add my deposit memo, check the details, and approve.","The exchange here is a test account of ours."]},

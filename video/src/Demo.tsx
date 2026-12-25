@@ -8,7 +8,7 @@ const FPS = 30, LEAD = 8;
 type Cue = { text: string; start: number; end: number; words: [string, number][] };
 const V = voice as unknown as Record<string, { seconds: number; cues: Cue[] }>;
 const C = { bg: '#e8e5df', card: '#f8f6f3', soft: '#dcd8d0', ink: '#121211', mute: '#5d5a54', line: '#cbc5ba', act: '#2138e6', lamp: '#e8743a', bad: '#a8201a', ok: '#176238' };
-const ORDER = ['hook', 'stat', 'save', 'refund', 'attack', 'collect', 'proof', 'how', 'who', 'outro'];
+const ORDER = ['hook', 'stat', 'pay', 'save', 'refund', 'attack', 'collect', 'proof', 'how', 'who', 'outro'];
 /** Seconds each scene stays after its last word. */
 const TAIL: Record<string, number> = { collect: 2.2, proof: 1.4, outro: 3.2, how: 0.9 };
 const len = (id: string) => LEAD + Math.ceil((V[id].seconds + (TAIL[id] ?? 0.35)) * FPS);
@@ -31,9 +31,13 @@ type Part = { from: number; at: number };
 type Look = { at: number; s: number; x: number; y: number };
 const WIDE = { s: 1, x: 640, y: 360 }, E = rec.ev;
 const LIVE: Record<string, { parts: Part[]; looks: Look[] }> = {
+  pay: {
+    parts: [{ from: E.pay - 4.2, at: -0.3 }, { from: E.paid - 0.2, at: 5.7 }],
+    looks: [{ at: 2.2, s: 1.3, x: 500, y: 330 }, { at: 9.0, ...WIDE }],
+  },
   save: {
-    parts: [{ from: E.save - 4.7, at: -0.3 }, { from: E.saved - 0.2, at: 8.1 }],
-    looks: [{ at: 4.7, s: 1.5, x: 640, y: 360 }, { at: 8.1, ...WIDE }],
+    parts: [{ from: E.save - 1.3, at: -0.3 }, { from: E.saved - 0.2, at: 5.1 }],
+    looks: [{ at: 1.1, s: 1.5, x: 640, y: 360 }, { at: 5.0, ...WIDE }],
   },
   refund: {
     parts: [{ from: E.refund - 2.5, at: -0.3 }, { from: E.refunded - 0.2, at: 3.0 }],

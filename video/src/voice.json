@@ -365,13 +365,13 @@
    }
   ]
  },
- "save": {
-  "seconds": 11.568,
+ "pay": {
+  "seconds": 9.624,
   "cues": [
    {
     "text": "This is Backstub, live on Stellar's test network.",
     "start": 0.084,
-    "end": 3.017,
+    "end": 3.041,
     "words": [
      [
       "This",
@@ -379,15 +379,15 @@
      ],
      [
       "is",
-      0.3
+      0.34
      ],
      [
       "Backstub",
-      0.44
+      0.46
      ],
      [
       "live",
-      1.23
+      1.21
      ],
      [
       "on",
@@ -395,7 +395,7 @@
      ],
      [
       "Stellar's",
-      1.67
+      1.69
      ],
      [
       "test",
@@ -403,124 +403,215 @@
      ],
      [
       "network",
-      2.54
+      2.55
      ]
     ]
    },
    {
-    "text": "When I pay, I save a refund stub.",
-    "start": 3.389,
-    "end": 5.853,
+    "text": "I pay for the lamp, from a test exchange.",
+    "start": 3.474,
+    "end": 5.829,
     "words": [
      [
-      "When",
-      3.39
-     ],
-     [
       "I",
-      3.53
+      3.47
      ],
      [
       "pay",
-      3.63
+      3.59
      ],
      [
-      "I",
-      4.47
+      "for",
+      3.91
      ],
      [
-      "save",
-      4.59
+      "the",
+      4.04
+     ],
+     [
+      "lamp",
+      4.12
+     ],
+     [
+      "from",
+      4.64
      ],
      [
       "a",
-      4.88
+      4.78
+     ],
+     [
+      "test",
+      4.86
+     ],
+     [
+      "exchange",
+      5.17
+     ]
+    ]
+   },
+   {
+    "text": "And all the shop can see is the exchange's shared wallet.",
+    "start": 6.202,
+    "end": 9.279,
+    "words": [
+     [
+      "And",
+      6.2
+     ],
+     [
+      "all",
+      6.5
+     ],
+     [
+      "the",
+      6.66
+     ],
+     [
+      "shop",
+      6.74
+     ],
+     [
+      "can",
+      7.1
+     ],
+     [
+      "see",
+      7.27
+     ],
+     [
+      "is",
+      7.7
+     ],
+     [
+      "the",
+      7.9
+     ],
+     [
+      "exchange's",
+      7.97
+     ],
+     [
+      "shared",
+      8.56
+     ],
+     [
+      "wallet",
+      8.86
+     ]
+    ]
+   }
+  ]
+ },
+ "save": {
+  "seconds": 7.368,
+  "cues": [
+   {
+    "text": "So I save a refund stub.",
+    "start": 0.096,
+    "end": 1.767,
+    "words": [
+     [
+      "So",
+      0.1
+     ],
+     [
+      "I",
+      0.38
+     ],
+     [
+      "save",
+      0.52
+     ],
+     [
+      "a",
+      0.84
      ],
      [
       "refund",
-      4.95
+      0.9
      ],
      [
       "stub",
-      5.44
+      1.41
      ]
     ]
    },
    {
     "text": "It takes a fingerprint, a face, or a PIN.",
-    "start": 6.226,
-    "end": 8.774,
+    "start": 2.151,
+    "end": 4.579,
     "words": [
      [
       "It",
-      6.23
+      2.15
      ],
      [
       "takes",
-      6.33
+      2.25
      ],
      [
       "a",
-      6.6
+      2.51
      ],
      [
       "fingerprint",
-      6.67
+      2.57
      ],
      [
       "a",
-      7.45
+      3.32
      ],
      [
       "face",
-      7.52
+      3.38
      ],
      [
       "or",
-      8.06
+      3.92
      ],
      [
       "a",
-      8.27
+      4.11
      ],
      [
       "PIN",
-      8.33
+      4.17
      ]
     ]
    },
    {
     "text": "No wallet, and no crypto for fees.",
-    "start": 9.147,
-    "end": 11.214,
+    "start": 4.952,
+    "end": 7.019,
     "words": [
      [
       "No",
-      9.15
+      4.95
      ],
      [
       "wallet",
-      9.41
+      5.22
      ],
      [
       "and",
-      9.78
+      5.62
      ],
      [
       "no",
-      9.93
+      5.78
      ],
      [
       "crypto",
-      10.1
+      5.96
      ],
      [
       "for",
-      10.5
+      6.33
      ],
      [
       "fees",
-      10.66
+      6.48
      ]
     ]
    }
