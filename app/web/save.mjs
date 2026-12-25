@@ -251,7 +251,7 @@ const acts = {
   wallet: () => pay('payWallet'),
 };
 async function pay(how) {
-  const m = await import(new URL(self.payJs, location.href).href);
+  const m = await import(new URL(document.querySelector('[data-pay]').dataset.pay, location.href).href);
   await m[how]({ to: S.o.by, units: BigInt(S.o.asks) - S.got, memo: S.o.memo });
   await new Promise(r => setTimeout(r, 1500));
   await look();

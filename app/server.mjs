@@ -2,6 +2,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { safe } from './headers.mjs';
 import { answer, openShop, prepared } from './shop.mjs';
 
 const at = p => new URL(p, import.meta.url);
@@ -17,7 +18,12 @@ openShop(
       : { seed: fs.readFileSync(mine, 'utf8').trim() },
 );
 
-const images = { '/icon.png': 1, '/og-home.jpg': 1, '/og-desk.jpg': 1, '/og-stub.jpg': 1, '/og-pay.jpg': 1 };
+const images = {
+  '/icon.png': ['web/img/icon.png', 'image/png'],
+  '/geist.woff2': ['web/fonts/geist.woff2', 'font/woff2'],
+  '/geist-mono.woff2': ['web/fonts/geist-mono.woff2', 'font/woff2'],
+};
+for (const k of ['home', 'desk', 'stub', 'pay']) images[`/og-${k}.jpg`] = [`web/img/og-${k}.jpg`, 'image/jpeg'];
 const files = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/home.js': ['home.js', 'text/javascript'],
@@ -37,12 +43,12 @@ export const server = http.createServer(async (q, r) => {
     file = q.method === 'GET' && Object.hasOwn(files, url.pathname) && files[url.pathname];
   if (file)
     return r
-      .writeHead(200, { 'content-type': file[1], 'cache-control': 'no-cache' })
+      .writeHead(200, { ...safe, 'content-type': file[1], 'cache-control': 'no-cache' })
       .end(fs.readFileSync(at('dist/' + file[0])));
-  if (Object.hasOwn(images, url.pathname))
-    return r
-      .writeHead(200, { 'content-type': url.pathname.endsWith('png') ? 'image/png' : 'image/jpeg' })
-      .end(fs.readFileSync(at('web/img' + url.pathname)));
+  if (Object.hasOwn(images, url.pathname)) {
+    const [from, type] = images[url.pathname];
+    return r.writeHead(200, { 'content-type': type }).end(fs.readFileSync(at(from)));
+  }
   let body = '';
   for await (const c of q) if (body.length <= 20000) body += c; // read to the end, or the caller gets no answer
   const a = await answer(new Request(url, { method: q.method, body: body || undefined }), q.socket.remoteAddress);

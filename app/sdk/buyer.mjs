@@ -63,6 +63,10 @@ export const addKeyMessage = ({ key, ...where }) => message('backstub:add_key:v1
 export const askMessage = async ({ amount, reason = '', note = '', name = '', at, ...where }) =>
   message('backstub:ask:v1', where, await sha(enc.encode(JSON.stringify([String(amount), reason, note, name, at]))));
 
+/** What the buyer approves so that this device gets notifications, when strangers took all the places. */
+export const watchMessage = async ({ endpoint, ...where }) =>
+  message('backstub:watch:v1', where, await sha(enc.encode(endpoint)));
+
 /**
  * Asks one of the buyer's passkeys to approve a message. `keys` are the stub's keys, as hex.
  * `passkeys` are what createPasskey returned. It can be empty, then the device offers what it has.

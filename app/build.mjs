@@ -62,7 +62,7 @@ await build({
   bundle: true,
   format: 'esm',
   outfile: 'pages/site/_worker.js',
-  loader: { '.html': 'text', '.js': 'js', '.png': 'binary', '.jpg': 'binary' },
+  loader: { '.html': 'text', '.js': 'js', '.png': 'binary', '.jpg': 'binary', '.woff2': 'binary' },
   plugins: [
     {
       name: 'text',

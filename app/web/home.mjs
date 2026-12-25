@@ -81,11 +81,11 @@ const V = [
   () => [
     all3() ? 'You couldn’t steal it' : 'Now try to steal it',
     all3()
-      ? `Three attacks, and all ${m(left())} USDC is still on the stub. Each one ran against the live contract in a simulation, and it refused.`
+      ? `Three attacks, and all ${m(left())} USDC is still on the stub. Your browser ran each one against the live contract, as a simulation on Stellar’s public server, and it refused.`
       : 'The money is on the stub. Go after it.',
     `<ul class="atk">${ATK.map(([k, i, t, how, no]) => {
       const hit = S.att[k] && S.try !== k;
-      return `<li><span class="sq ${hit ? 'k' : ''}">${icon(hit ? 'lock' : i)}</span><span class="gr"><b>${t}</b><span class="p" role="status">${S.try === k ? 'Trying it on Stellar…' : hit ? no : how}</span></span><button type="button" class="b s t" data-a="try" data-v="${k}" ${S.busy ? 'disabled' : ''} aria-label="${hit ? 'Try again' : 'Try it'}: ${t}">${hit ? 'Again' : 'Try it'}</button></li>`;
+      return `<li><span class="sq ${hit ? 'k' : ''}">${icon(hit ? 'lock' : i)}</span><span class="gr"><b>${t}</b><span class="p" role="status">${S.try === k ? 'Trying it on Stellar…' : hit ? `${no} <span class="code">Contract error: ${esc(S.att[k])}</span>` : how}</span></span><button type="button" class="b s t" data-a="try" data-v="${k}" ${S.busy ? 'disabled' : ''} aria-label="${hit ? 'Try again' : 'Try it'}: ${t}">${hit ? 'Again' : 'Try it'}</button></li>`;
     }).join(
       '',
     )}</ul><div class="acts">${fault(S.err)}${btn(all3() ? 'Let Maya collect it' : 'Skip to collecting', 'go', all3() ? '' : 's', { off: S.busy })}${S.ref < T ? btn(`Refund the other ${m(T - S.ref)}`, 'rest', 's', { busy: S.busy === 'rest', off: S.busy, say: 'Refunding on Stellar…' }) : ''}</div>`,
@@ -165,7 +165,7 @@ function draw() {
     $('M'),
     S.sheet
       ? `<div class="scr keep sheet"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="dh"><h2 id="sh">Check it before you approve</h2>${S.busy ? '' : ibtn('x', 'Close', 'close')}</div><div class="big">${m(left())}<small>USDC</small></div>
-<dl class="rv"><div><dt>To</dt><dd class="adr">${whole(S.addr.trim())}</dd></div>${S.to === 'ex' ? `<div><dt>Memo</dt><dd class="mono">${esc(S.memo)}</dd></div>` : ''}</dl><div class="acts">${fault(S.err)}${btn('Approve and send', 'yes', '', { busy: S.busy === 'yes', say: S.say })}<p class="p sm mid">Your device asks for this, not Backstub.</p></div></div></div>`
+<dl class="rv"><div><dt>To</dt><dd class="adr">${whole(S.addr.trim())}</dd></div>${S.to === 'ex' ? `<div><dt>Memo</dt><dd class="mono">${esc(S.memo)}</dd></div>` : ''}</dl><div class="acts">${fault(S.err)}${btn('Approve and send', 'yes', '', { busy: S.busy === 'yes', say: S.say })}<p class="p sm mid">${S.busy ? 'This usually takes under 30 seconds, and up to a minute when Stellar’s test network is slow.' : 'Your device asks for this, not Backstub.'}</p></div></div></div>`
       : '',
   );
   $('page').inert = !!S.sheet;

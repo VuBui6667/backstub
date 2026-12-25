@@ -48,21 +48,36 @@ const stubs = backstub({
 });
 const paid = await stubs.received({
   payment, // the payment's transaction hash
+  memo: order.memo, // the one you showed this buyer
   asset: new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5'),
 });
-// Check that `paid` is the order's price and that this payment is for this order. Then:
+if (paid < order.price) throw new Error('Not paid yet'); // it's 0 when the memo is another one
 const { stub } = await stubs.open({ order: payment, paid, key });
 ```
+
+**Give each order its own memo, and check it.** Payments on Stellar are public. If your server takes
+any transaction hash a browser sends, a stranger can send the hash of someone else's payment with
+their own `key`, and that buyer's refund would go to the stranger. If you match payments another way, the
+hash has to come from your own records and not from the browser. Take `key` only from the buyer who is
+signed in to that order.
 
 Save `stub` with the order, and put `stubLink(stub)` in the order confirmation.
 
 **3. When you refund:**
 
 ```js
+// Once, when someone decides on the refund. Save it before anything is sent.
 const { refunded } = await stubs.read(stub);
-await stubs.refund({ stub, amount: 60_0000000n, refunded });
+await db.saveRefund({ id, stub, amount: 60_0000000n, refunded });
+
+// This part is safe to run again, with the saved numbers.
+await stubs.refund({ stub, amount, refunded });
 await notifyBuyer(stub);
 ```
+
+`refunded` is what was refunded before this one. It's how the contract tells a repeat from a second
+refund: a repeat is refused with `AlreadyRefunded`, which means the first one went through. Don't read it
+again for a retry, or the same refund can be paid twice.
 
 **4. When a buyer asks for a refund.** They can do it on their stub's page, or from a button in your app:
 

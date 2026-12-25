@@ -14,16 +14,23 @@ import save from '../dist/save.html';
 import saveJs from '../dist/save.js';
 import desk from '../dist/desk.html';
 import deskJs from '../dist/desk.js';
+import geist from '../web/fonts/geist.woff2';
+import geistMono from '../web/fonts/geist-mono.woff2';
+import { safe } from '../headers.mjs';
 import sw from '../dist/sw.js';
 
 const pages = { '/': home, '/save': save, '/pay': pay, '/stub': stub, '/ask': stub, '/desk': desk };
+// Everything here is kept for a day.
 const images = {
+  '/geist.woff2': geist,
+  '/geist-mono.woff2': geistMono,
   '/icon.png': icon,
   '/og-home.jpg': ogHome,
   '/og-desk.jpg': ogDesk,
   '/og-stub.jpg': ogStub,
   '/og-pay.jpg': ogPay,
 };
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', woff2: 'font/woff2' };
 const scripts = {
   '/home.js': [homeJs, home],
   '/stub.js': [stubJs, stub],
@@ -31,11 +38,6 @@ const scripts = {
   '/save.js': [saveJs, save],
   '/desk.js': [deskJs, desk],
   '/sw.js': [sw, ''],
-};
-const safe = {
-  'x-content-type-options': 'nosniff',
-  'content-security-policy': "frame-ancestors 'none'",
-  'referrer-policy': 'no-referrer',
 };
 const answer = (body, type, cache) =>
   new Response(body, { headers: { ...safe, 'content-type': type + '; charset=utf-8', 'cache-control': cache } });
@@ -55,7 +57,7 @@ export default {
       return new Response(images[path], {
         headers: {
           ...safe,
-          'content-type': path.endsWith('png') ? 'image/png' : 'image/jpeg',
+          'content-type': TYPES[path.split('.').pop()],
           'cache-control': 'public, max-age=86400',
         },
       });

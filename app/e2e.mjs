@@ -40,6 +40,7 @@ async function person() {
   const p = await ctx.newPage(),
     cdp = await ctx.newCDPSession(p);
   p.on('pageerror', e => bad.push(e.message));
+  p.on('console', m => /Content Security Policy/.test(m.text()) && bad.push(m.text()));
   await cdp.send('WebAuthn.enable');
   const device = transport =>
     cdp

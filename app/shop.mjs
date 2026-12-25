@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import * as S from '@stellar/stellar-sdk';
 import { calls, contractError } from './sdk/contract.mjs';
-import { askMessage } from './sdk/buyer.mjs';
+import { askMessage, watchMessage } from './sdk/buyer.mjs';
 import { isOnward, openAccount } from './sdk/exchange.mjs';
 import { passHash } from './sdk/requests.mjs';
 import { friendbot } from './friendbot.mjs';
@@ -280,10 +280,22 @@ const later = (id, s) =>
     const all = ((await book.get('due')) ?? []).filter(d => d[0] !== id);
     all.push([id, Number(s.last_refund) * 1000 + WARN]);
     await book.put('due', all.slice(-1000));
-    alarm(Math.max(Date.now() + 1000, Math.min(...all.map(d => d[1]))));
+    await rouse();
   });
-/** Notifies whoever has a week left. */
-export const remind = (now = Date.now()) =>
+/** There's one alarm for everything, so it's set for whatever comes first. */
+const rouse = (now = Date.now()) =>
+  inLine('alarm', async () => {
+    const due = ((await book.get('due')) ?? []).map(d => d[1]),
+      trips = ((await book.get('trips')) ?? []).map(t => t.next);
+    if (due.length + trips.length) alarm(Math.max(now + 1000, Math.min(...due, ...trips)));
+  });
+/** The alarm: finishes trips to an exchange, and notifies whoever has a week left. */
+export async function remind(now = Date.now()) {
+  await carry(now).catch(e => console.error('carry', e.message));
+  await warn(now).catch(e => console.error('warn', e.message));
+  await rouse(now);
+}
+const warn = now =>
   inLine('due', async () => {
     const all = (await book.get('due')) ?? [],
       rest = all.filter(d => d[1] > now);
@@ -297,8 +309,68 @@ export const remind = (now = Date.now()) =>
         console.error('remind', e.message);
       }
     await book.put('due', rest);
-    if (rest.length) alarm(Math.max(now + 1000, Math.min(...rest.map(d => d[1]))));
   });
+
+// ---- the second hop to an exchange ----
+// Once a stub has paid a one-time account, that account's payment has to go out, even if the first
+// try fails and the buyer is gone. So what the buyer signed is written down before the stub pays.
+const bump = inner => {
+  const b = S.TransactionBuilder.buildFeeBumpTransaction(relay, '100000', inner, NET);
+  b.sign(relay);
+  return b;
+};
+const changeTrips = job =>
+  inLine('trips', async () => {
+    await book.put('trips', job((await book.get('trips')) ?? []).slice(-500));
+  });
+async function keepTrip({ source, pay, shut }) {
+  const at = Date.now(),
+    t = { source, at, next: at + 45000, tries: 0, pay: pay.toXDR(), shut: shut.toXDR() };
+  await changeTrips(all => [...all.filter(x => x.source !== source), t]);
+  await rouse();
+  return () => changeTrips(all => all.filter(x => x.source !== source || x.at !== at));
+}
+/** Sends whatever comes next for one trip. False once there's nothing left to do. */
+async function onTheWay(t, now) {
+  const pay = parse(t.pay),
+    shut = parse(t.shut),
+    a = await horizon.loadAccount(t.source).catch(e => {
+      if (e.response?.status === 404) return null;
+      throw e;
+    });
+  if (!a) return false; // it's closed
+  const has = Number(a.balances.find(b => b.asset_code === 'USDC' && b.asset_issuer === USDC.issuer)?.balance ?? 0),
+    used = BigInt(a.sequence);
+  if (used < BigInt(pay.sequence)) {
+    // Not paid yet: the stub's own payment never happened, or it's this one's turn.
+    if (has < Number(pay.operations[0].amount)) return now - t.at < 36e5;
+    await rpc.sendTransaction(bump(pay));
+    return true;
+  }
+  // Money that's still there needs a new signature, which only the buyer's browser can make.
+  if (has || used >= BigInt(shut.sequence)) return false;
+  await rpc.sendTransaction(bump(shut));
+  return true;
+}
+async function carry(now) {
+  // Cloudflare allows 50 outgoing requests per call. The rest wait for the next alarm.
+  const ready = ((await book.get('trips')) ?? []).filter(t => t.next <= now).slice(0, 8);
+  if (!ready.length) return;
+  const after = new Map();
+  await Promise.all(
+    ready.map(async t => {
+      const more = await onTheWay(t, now).catch(e => {
+        console.error('trip', t.source, e.message);
+        return true;
+      });
+      after.set(
+        t.source + t.at,
+        more && t.tries < 40 && { ...t, tries: t.tries + 1, next: now + Math.min(15000 * 2 ** t.tries, 216e5) },
+      );
+    }),
+  );
+  await changeTrips(all => all.map(t => (after.has(t.source + t.at) ? after.get(t.source + t.at) : t)).filter(Boolean));
+}
 
 // ---- requests for a refund ----
 // The buyer's passkey signs a request, so nobody else can make one. The seller's account
@@ -427,35 +499,6 @@ export const prepared = () =>
     console.error('prepare', e);
     throw new Say('The demo shop is still opening. Try again in a minute.', 503);
   }));
-
-// Someone who isn't Maya makes a real passkey-style signature with their own key.
-async function forge(challenge) {
-  const { subtle } = globalThis.crypto,
-    how = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' };
-  const { privateKey } = await subtle.generateKey(how, false, ['sign']);
-  const client = Buffer.from(
-    JSON.stringify({
-      type: 'webauthn.get',
-      challenge: Buffer.from(challenge).toString('base64url'),
-      origin: 'https://thief.example',
-    }),
-  );
-  const auth = Buffer.concat([
-    crypto.createHash('sha256').update('thief.example').digest(),
-    Buffer.from([5, 0, 0, 0, 0]),
-  ]);
-  const N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
-  const raw = Buffer.from(
-    await subtle.sign(how, privateKey, Buffer.concat([auth, crypto.createHash('sha256').update(client).digest()])),
-  );
-  let s = BigInt('0x' + raw.subarray(32).toString('hex'));
-  if (s > N / 2n) s = N - s;
-  return {
-    auth: auth.toString('hex'),
-    client: client.toString('hex'),
-    sig: Buffer.concat([raw.subarray(0, 32), Buffer.from(s.toString(16).padStart(64, '0'), 'hex')]).toString('hex'),
-  };
-}
 
 const api = {
   async config() {
@@ -606,7 +649,10 @@ const api = {
       if (Date.now() - (o.nudged ?? 0) < 864e5) return { nudged: o.nudged };
       const nudged = Date.now();
       await book.put(k, { ...o, nudged });
-      tell(o.by, { nudge: o.name });
+      // Anyone can make a link with a seller's address on it. Only a link that the seller's own
+      // account has on its list may reach them, and with the name that they gave it.
+      const own = ((await book.get('orders:' + o.by)) ?? []).find(x => x.token === token);
+      if (own) tell(o.by, { nudge: words(String(own.name), 60, 'the name') });
       return { nudged };
     });
   },
@@ -720,47 +766,30 @@ const api = {
   /**
    * Remembers a device that wants to hear about a stub, about a link that has no stub yet, or, for a
    * seller with a pass, about requests. `off` forgets it.
+   *
+   * Stub IDs are public, so strangers can take the five places on one. Then the buyer's passkey
+   * signs for a place (`sig`), and a device that didn't goes.
    */
-  async watch({ id, token, by, until, pass, off, ...device }) {
+  async watch({ id, token, by, until, pass, off, sig, ...device }) {
     const d = subscription(device);
     if (!d) throw new Say('This browser’s notifications aren’t supported.');
     const what = id ? hex(id, 32) : token ? hex(token, 16) : await seller({ by, until, pass });
     const s = id && (await anyStub(id));
     if (token && !id) await api.offered({ token });
+    const where = { contract: CONTRACT, networkPassphrase: NET, stub: id, nonce: s?.nonce, endpoint: d.endpoint },
+      mine = !!(s && sig) && (await approved(s, await watchMessage(where), sig));
+    if (sig && !mine) throw new Say('Only a device on this stub can do that.', 422);
     await inLine('watch' + what, async () => {
       const all = ((await book.get('watch:' + what)) ?? []).filter(x => x.endpoint !== d.endpoint);
-      if (all.length >= 5 && !off) throw new Say('Enough devices already get these notifications.', 422);
-      await book.put('watch:' + what, off ? all : [...all, d]);
+      if (all.length >= 5 && !off) {
+        if (!mine) throw new Say('Enough devices already get these notifications.', id ? 423 : 422);
+        const unsigned = all.findIndex(x => !x.mine);
+        all.splice(Math.max(unsigned, 0), 1);
+      }
+      await book.put('watch:' + what, off ? all : [...all, { ...d, ...(mine && { mine }) }]);
     });
     if (s && s.refunded > s.collected && !off) await later(id, s);
     return {};
-  },
-  // The attacks run against the live contract. A refused call never becomes a
-  // transaction, so there is no hash to show, only the contract's own error.
-  async attack({ id, kind }) {
-    const sid = hex(id, 32),
-      s = await stub(sid),
-      left = s.refunded - s.collected,
-      to = relay.publicKey();
-    let op;
-    if (kind === 'hi') op = call.refund({ stub: sid, amount: PAID * 10n, refunded: s.refunded });
-    else if (kind === 'nv') {
-      // send it to a staff wallet, with a signature of their own
-      const ask = await simulate(call.collectMessage({ stub: sid, to, amount: left }));
-      op = call.collect({ stub: sid, to, amount: left, approval: await forge(ask) });
-    } else if (kind === 'em') {
-      // add a phone of their own to the stub
-      const key = crypto.createECDH('prime256v1').generateKeys('hex');
-      const ask = await simulate(call.addKeyMessage({ stub: sid, key }));
-      op = call.addKey({ stub: sid, key, approval: await forge(ask) });
-    } else throw new Say('Bad request.');
-    try {
-      await simulate(op);
-    } catch (e) {
-      if (e.contract) return { blocked: true, error: e.contract };
-      throw e;
-    }
-    return { blocked: false };
   },
   async addKey({ id, key, sig }) {
     return {
@@ -768,13 +797,17 @@ const api = {
     };
   },
   // `next` is the buyer's second hop to an exchange, signed before the stub pays
-  // out. Sending both here means a closed tab can't leave the money half way.
+  // out. It's kept until the exchange has the money, so a closed tab can't leave it half way.
   async collect({ id, to, amount: a, sig, next, close }) {
     const then = next === undefined ? null : onward(next, close);
     if (then && then.source !== to) throw new Say('Bad request.');
-    const r = await invoke(
-      call.collect({ stub: hex(id, 32), to: payee(to), amount: amount(a), approval: signed(sig) }),
-    );
+    const op = call.collect({ stub: hex(id, 32), to: payee(to), amount: amount(a), approval: signed(sig) }),
+      forget = then?.pay && (await keepTrip(then));
+    const r = await invoke(op).catch(async e => {
+      // The contract said no, so this trip never started.
+      if (e.code === 422) await forget?.();
+      throw e;
+    });
     return then ? finish(then) : { hash: r.hash };
   },
   // A one-time account that carries the memo to an exchange. The buyer's browser
@@ -831,6 +864,7 @@ const api = {
     const then = onward(xdr, close),
       a = await horizon.loadAccount(then.source).catch(() => null);
     if (a?.sponsor !== relay.publicKey()) throw new Say('Bad request.');
+    if (then.pay) await keepTrip(then);
     return finish(then);
   },
 };
@@ -863,12 +897,15 @@ function onward(xdr, close) {
 }
 /** Pays the network fee for the payment, then closes the account behind it. */
 async function finish({ pay, shut }) {
-  const bump = inner => {
-    const b = S.TransactionBuilder.buildFeeBumpTransaction(relay, '100000', inner, NET);
-    b.sign(relay);
-    return b;
-  };
-  const r = pay ? await push(bump(pay)) : null;
+  let r = null;
+  for (let n = 1; pay && !r; n++)
+    try {
+      r = await push(bump(pay));
+    } catch (e) {
+      // Busy means it was never accepted. After this, the alarm takes over.
+      if (!(e instanceof Busy) || n === 3) throw e;
+      await sleep(1500 * n);
+    }
   // Nobody waits for the closing. If it fails, the buyer's browser tries again on the next visit.
   // Stellar's server may need a moment to notice the payment, or be busy, hence the later tries.
   const send = () =>

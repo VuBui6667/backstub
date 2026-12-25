@@ -53,7 +53,7 @@ shop would offer it to people who pay from an exchange, not to everyone.
 | Paid in USDC from a test exchange. The stub takes a fingerprint, face or device PIN, no wallet, and no crypto for fees. | Nobody asks for an address, so there is none to get wrong. |
 | **3. Nobody else can take it** | **4. The buyer collects** |
 | <img src="docs/3-attack.jpg" alt="Three attacks, each refused by the contract"> | <img src="docs/4-collect.jpg" alt="The refund has arrived, with its deposit memo"> |
-| Try it yourself in the demo. The contract refuses all three attacks. | To an exchange account with its deposit memo, or to their own wallet. |
+| Try it yourself in the demo. The contract refuses all three attacks. Your browser runs them as simulations on Stellar's public server. | To an exchange account with its deposit memo, or to their own wallet. |
 
 ## The rules
 
@@ -95,7 +95,8 @@ exchange address and memo. Both happen in the buyer's browser. The second paymen
 before the stub pays out and never expires, so the relay can finish the trip but can't
 change where it goes. To an exchange it is an ordinary USDC payment with a memo.
 
-If something fails half way, the buyer's browser signs the payment again and finishes it,
+The relay writes that payment down before the stub pays out, and keeps sending it until the exchange has
+the money, even if the buyer has closed the page. The buyer's browser can also sign it again and finish it,
 right then or on the next visit. A stranger can't jam it by sending money to the one-time
 account: the payment and the closing are separate transactions. `node e2e.mjs dust` tries.
 
@@ -114,7 +115,8 @@ notification and the network fees.
 const { key } = await saveStub({ name: 'Order 1042' });
 
 // on your server
-const { stub } = await stubs.open({ order: paymentHash, paid, key });
+const paid = await stubs.received({ payment, asset, memo }); // the memo you gave this order
+const { stub } = await stubs.open({ order: payment, paid, key });
 await stubs.refund({ stub, amount: 60_0000000n, refunded: 0n });
 await notifyBuyer(stub);
 
@@ -235,7 +237,8 @@ The wallet there is a stand-in that speaks the Varial extension's messages. The 
 - **No real wallet extension has been tried with the Refund Desk yet**, only the stand-in from the tests.
 - **Clearing the browser at the wrong moment can lose a refund.** For the few seconds it
   spends in the one-time account, only that browser has the key. The payment is already
-  signed and with the relay by then, so both would have to fail.
+  signed by then, and the relay keeps trying to send it for days. If the exchange's account stops taking USDC in
+  those seconds, only the browser can sign a new one.
 - **The shop can enrol the wrong device.** Someone at the checkout could save the stub with
   their own passkey. The buyer has to do it on a device of theirs.
 - **The relay can stall.** It can't redirect a refund, but it can refuse to submit one.

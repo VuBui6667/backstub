@@ -47,6 +47,7 @@ const person = () =>
   b.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
 async function device(p) {
   p.on('pageerror', e => bad.push(e.message));
+  p.on('console', m => /Content Security Policy/.test(m.text()) && bad.push(m.text()));
   const cdp = await p.context().newCDPSession(p);
   await cdp.send('WebAuthn.enable');
   const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
@@ -117,6 +118,7 @@ try {
     const ctx = await person(),
       p = await ctx.newPage();
     p.on('pageerror', e => bad.push(e.message));
+    p.on('console', m => /Content Security Policy/.test(m.text()) && bad.push(m.text()));
     await p.goto(`${home}?site=${encodeURIComponent(url)}`);
     const step = n => p.locator('li').nth(n);
     await p.locator('.go').click();
@@ -160,6 +162,7 @@ try {
   } else {
     const p = await (await person()).newPage();
     p.on('pageerror', e => bad.push(e.message));
+    p.on('console', m => /Content Security Policy/.test(m.text()) && bad.push(m.text()));
     let approved = 0,
       signed = 0;
     if (mode === 'wallet') {

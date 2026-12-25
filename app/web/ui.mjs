@@ -117,8 +117,11 @@ export async function copy(text) {
 /** On an iPhone this only exists once the page is on the home screen. */
 export const canRing = () =>
   !!(self.PushManager && navigator.serviceWorker && self.Notification && Notification.permission !== 'denied');
-/** Asks for notifications, then tells the site where to send them. `about` says about what. */
-export async function ring(about, off) {
+/**
+ * Asks for notifications, then tells the site where to send them. `about` says about what. If strangers
+ * took all the places, `prove` gets the endpoint and gives back the buyer's approval.
+ */
+export async function ring(about, off, prove) {
   if (!off && (await Notification.requestPermission()) !== 'granted')
     throw new Error('Notifications are off for this site. You can turn them on in your browser’s settings.');
   await navigator.serviceWorker.register('sw.js');
@@ -128,7 +131,11 @@ export async function ring(about, off) {
     throw new Error('This browser couldn’t turn on notifications. The page still shows the news when you open it.');
   });
   const { endpoint, keys } = s.toJSON();
-  await post('watch', { ...about, off, endpoint, ...keys });
+  const mine = { ...about, off, endpoint, ...keys };
+  await post('watch', mine).catch(async e => {
+    if (e.status !== 423 || !prove) throw e;
+    await post('watch', { ...mine, sig: await prove(endpoint) });
+  });
 }
 /** USDC payments to an account, newest first, with the memo each came with. */
 export async function payments(to, { cursor = '', limit = 100 } = {}) {

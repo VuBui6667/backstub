@@ -1,6 +1,6 @@
 // The buyer's stub: ask for a refund, see it arrive, choose where it goes. /ask is the same page
 // in a small window, opened by another app.
-import { addKeyMessage, askMessage, createPasskey } from '../sdk/buyer.mjs';
+import { addKeyMessage, askMessage, createPasskey, watchMessage } from '../sdk/buyer.mjs';
 import { live, place, readStub, sign, use } from '../client.mjs';
 import {
   DAYS90,
@@ -349,7 +349,10 @@ const acts = {
     S.to = v;
   },
   async bell() {
-    await ring({ id });
+    await ring({ id }, undefined, async endpoint => {
+      const s = await readStub(id);
+      return sign(await watchMessage({ ...place(id, s), endpoint }), s);
+    });
     learn({ rung: 1 });
   },
   async link() {

@@ -15,6 +15,7 @@ import {
   rpc,
   scValToNative,
 } from '@stellar/stellar-sdk';
+import { attack } from './attack.mjs';
 import { approve, collectMessage, createPasskey } from './sdk/buyer.mjs';
 import { onward } from './sdk/exchange.mjs';
 import { contract as CONTRACT } from './contract.json';
@@ -236,7 +237,7 @@ export const live = {
   /** `had` is what the stub held before, so asking twice can't pay twice. */
   refund: (cents, had) =>
     post('refund', { id: cur, amount: String(BigInt(cents) * 100000n), had: String(BigInt(had) * 100000n) }),
-  attack: kind => post('attack', { id: cur, kind }),
+  attack: async kind => attack(CONTRACT, cur, kind, (await config()).wallet),
 
   /** Checks the destination before anyone is asked to approve anything, and says what is on the stub now. */
   async check(addr, memo) {
@@ -299,7 +300,7 @@ export const live = {
         throw e;
       }
     }
-    say('Preparing the transfer…');
+    say('Step 1 of 3: opening a one-time account…');
     const there = (await early?.there) ?? (await openHop(stub, hop, c, sig));
     early = null;
     // Signed before the stub pays out. It fits this address, memo and amount only,
@@ -314,13 +315,13 @@ export const live = {
     };
     saveTrip(t);
     save({ trip: t });
-    say('Step 1 of 2: leaving the stub…', 1);
+    say('Step 2 of 3: leaving the stub…', 1);
     let waiting = true;
     (async () => {
       while (waiting) {
         await new Promise(r => setTimeout(r, 1200));
         if (units(await acct(to).catch(() => null)) >= left && waiting)
-          return say('Step 2 of 2: arriving at the exchange…', 2);
+          return say('Step 3 of 3: arriving at the exchange…', 2);
       }
     })();
     try {
@@ -340,7 +341,7 @@ export const live = {
   },
 
   async finish(t, { addr, memo }, c, say) {
-    say('Sending it with your memo…', 2);
+    say('Step 3 of 3: sending it with your memo…', 2);
     const hop = Keypair.fromSecret(t.key);
     // Whatever a stranger put on that account, it only counts once the stub has paid.
     if (!paidOut(t, await readStub(t.stub))) throw new Error('The stub hasn’t paid out yet. Try again.');

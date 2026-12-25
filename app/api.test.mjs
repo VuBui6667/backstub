@@ -47,7 +47,6 @@ test('nonsense is turned away', async () => {
     ['refund', { id, amount: '5' }],
     ['refund', { id: '../x', amount: '1', had: '0' }],
     ['collect', { id, to: 'GABC', amount: '1' }],
-    ['attack', { id, kind: 'x' }],
     ['hop', { account: 'CAFFNAZC7PCFF3VK24LV5GQZGSR6E6GAIJONA2ZNTX6DTZDCI22DYBE2' }],
     ['forward', { xdr: 'AAAA' }],
   ])
@@ -233,13 +232,15 @@ test('a stranger can’t use up the buyer’s one-time accounts', async () => {
   assert.equal((await ask({ auth: '00', client, sig: '11'.repeat(64), key: 0 })).status, 422);
 });
 test('all three attacks are refused by the contract', async () => {
-  const got = await Promise.all(['nv', 'em', 'hi'].map(kind => post('attack', { id, kind })));
+  const { attack } = await import('./attack.mjs');
+  await post('refund', { id, amount: '10000000', had: '0' });
+  const got = await Promise.all(['nv', 'em', 'hi'].map(kind => attack(contract, id, kind, conf.wallet)));
   assert.deepEqual(
     got.map(g => [g.blocked, g.error]),
     [
-      [true, 'signature'],
-      [true, 'signature'],
-      [true, '#4'],
+      [true, 'BadSignature'],
+      [true, 'BadSignature'],
+      [true, 'MoreThanPaid'],
     ],
   );
 });
@@ -252,6 +253,7 @@ test('another app’s stub can use the relay, but only that app refunds it', { t
     app = backstub({ contract, shop: seller }),
     k = key();
   assert.equal(await app.received({ payment, asset: USDC }), 5_0000000n);
+  assert.equal(await app.received({ payment, asset: USDC, memo: '777' }), 0n, 'another order’s memo');
   const stranger = backstub({ contract, shop: S.Keypair.random() });
   assert.equal(await stranger.received({ payment, asset: USDC }), 0n);
 
@@ -429,4 +431,158 @@ test('a buyer with a week left hears about it once', { skip: !!process.env.BACKS
   } finally {
     globalThis.fetch = real;
   }
+});
+
+// ---- things that go wrong at the server ----
+const local = { skip: !!process.env.BACKSTUB_URL, timeout: 240000 };
+/** A passkey made in software: its public key, and what it says to a message. */
+async function passkey() {
+  const { rawSignature } = await import('./sdk/buyer.mjs');
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const sha = b => crypto.createHash('sha256').update(b).digest();
+  return {
+    key: publicKey.export({ type: 'spki', format: 'der' }).subarray(-65).toString('hex'),
+    sign(message) {
+      const client = Buffer.from(
+          JSON.stringify({ type: 'webauthn.get', challenge: Buffer.from(message).toString('base64url'), origin: url }),
+        ),
+        auth = Buffer.concat([sha('localhost'), Buffer.from([5, 0, 0, 0, 0])]),
+        sig = crypto.sign('sha256', Buffer.concat([auth, sha(client)]), privateKey);
+      return {
+        auth: auth.toString('hex'),
+        client: client.toString('hex'),
+        sig: rawSignature(new Uint8Array(sig)),
+        key: 0,
+      };
+    },
+  };
+}
+const phone = n => ({
+  endpoint: 'https://fcm.googleapis.com/fcm/send/' + n,
+  p256dh: Buffer.from(key(), 'hex').toString('base64url'),
+  auth: crypto.randomBytes(16).toString('base64url'),
+});
+
+test('strangers can’t take the buyer’s place for notifications', { timeout: 120000 }, async () => {
+  const { watchMessage } = await import('./sdk/buyer.mjs');
+  const mine = await passkey(),
+    thief = await passkey(),
+    stub = (await post('open', { key: mine.key, ...(await pay()) })).id;
+  for (let n = 0; n < 5; n++) assert.equal((await post('watch', { id: stub, ...phone('stranger' + n) })).status, 200);
+  const d = phone('buyer');
+  assert.equal((await post('watch', { id: stub, ...d })).status, 423);
+  const ask = await watchMessage({
+    contract,
+    networkPassphrase: NET,
+    stub,
+    nonce: 0,
+    endpoint: d.endpoint,
+  });
+  assert.equal((await post('watch', { id: stub, ...d, sig: thief.sign(ask) })).status, 422);
+  assert.equal((await post('watch', { id: stub, ...d, sig: mine.sign(ask) })).status, 200);
+  assert.equal((await post('watch', { id: stub, ...phone('late') })).status, 423, 'still full');
+});
+
+test('a stranger’s link can’t notify a seller, their own can', local, async () => {
+  const { backstub } = await import('./sdk/index.mjs');
+  const shop = S.Keypair.random(),
+    by = shop.publicKey(),
+    app = backstub({ contract, shop, site: new URL(url).origin }),
+    real = globalThis.fetch;
+  let rung = 0;
+  globalThis.fetch = (u, o) =>
+    String(u?.url ?? u).startsWith('https://fcm.googleapis.com/')
+      ? (rung++, Promise.resolve(new Response('', { status: 201 })))
+      : real(u, o);
+  try {
+    await app.post('watch', phone('seller'));
+    const link = async own => {
+      const token = crypto.randomBytes(16).toString('hex');
+      await post('offer', { token, name: 'Call this number', by, asks: '10000000', memo: '1234567' });
+      if (own) await app.post('orders', { put: [{ token, name: 'Order 1', at: Date.now(), rev: 1 }] });
+      await post('accept', { token, key: key() });
+      assert.equal((await post('nudge', { token })).status, 200);
+      await new Promise(r => setTimeout(r, 700));
+    };
+    await link(false);
+    assert.equal(rung, 0);
+    await link(true);
+    assert.equal(rung, 1);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('the money still reaches the exchange when the first try fails and the buyer is gone', local, async () => {
+  const { remind } = await import('./shop.mjs'),
+    { collectMessage } = await import('./sdk/buyer.mjs'),
+    { onward } = await import('./sdk/exchange.mjs');
+  const mine = await passkey(),
+    stub = (await post('open', { key: mine.key, ...(await pay()) })).id;
+  await post('refund', { id: stub, amount: '50000000', had: '0' });
+  const hop = S.Keypair.random(),
+    to = hop.publicKey(),
+    opening = S.TransactionBuilder.fromXDR((await post('hop', { account: to })).xdr, NET);
+  opening.sign(hop);
+  const { ledger } = await post('openHop', { id: stub, account: to, xdr: opening.toXDR() });
+  const ask = await collectMessage({ contract, networkPassphrase: NET, stub, nonce: 0, to, amount: 50000000n });
+  const { pay: next, close } = onward({
+    key: hop,
+    sequence: String(BigInt(ledger) << 32n),
+    to: conf.exchange,
+    memo: '555001',
+    amount: 50000000n,
+    asset: USDC,
+    relay: conf.relay,
+    networkPassphrase: NET,
+  });
+  // Stellar turns the second payment away, however often it's sent.
+  const real = globalThis.fetch;
+  let refused = 0;
+  globalThis.fetch = async (u, o) => {
+    let body = o?.body ?? (u?.method === 'POST' ? await u.clone().text() : '');
+    if (body && typeof body !== 'string') body = Buffer.from(body).toString();
+    if (body?.includes('sendTransaction')) {
+      const { id: n, params } = JSON.parse(body),
+        t = S.TransactionBuilder.fromXDR(params.transaction ?? params[0], NET);
+      if (t.innerTransaction?.source === to) {
+        refused++;
+        const result = { status: 'TRY_AGAIN_LATER', hash: '00', latestLedger: 1, latestLedgerCloseTime: '1' };
+        return new Response(JSON.stringify({ jsonrpc: '2.0', id: n, result }));
+      }
+    }
+    return real(u, o);
+  };
+  const got = async () => {
+    const r = await real('https://horizon-testnet.stellar.org/accounts/' + to);
+    return r.status === 404 ? 'closed' : (await r.json()).balances.find(b => b.asset_code === 'USDC').balance;
+  };
+  try {
+    const r = await post('collect', {
+      id: stub,
+      to,
+      amount: '50000000',
+      sig: mine.sign(ask),
+      next: next.toXDR(),
+      close: close.toXDR(),
+    });
+    assert.equal(r.status, 503);
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.equal(refused, 3);
+  assert.equal(await got(), '5.0000000', 'half way');
+  // Nobody comes back. Only the alarm rings.
+  let when = Date.now() + 60000,
+    now;
+  for (let n = 0; n < 6 && (now = await got()) !== 'closed'; n++) {
+    await remind(when);
+    when += 216e5;
+    await new Promise(ok => setTimeout(ok, 9000));
+  }
+  assert.equal(now, 'closed');
+  const sent = await (
+    await real(`https://horizon-testnet.stellar.org/transactions/${Buffer.from(next.hash()).toString('hex')}`)
+  ).json();
+  assert.deepEqual([sent.successful, sent.memo], [true, '555001']);
 });

@@ -19,7 +19,7 @@ const esc = x => String(x).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const steps = [
   {
     title: 'You pay',
-    text: 'It’s test money. Paying takes about 15 seconds.',
+    text: 'It’s test money. Paying takes 15 seconds to a minute.',
     button: 'Buy it with USDC',
     server: `import { backstub } from 'backstub';
 
