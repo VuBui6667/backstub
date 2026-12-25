@@ -171,8 +171,7 @@ transfer, a refund made on another computer, two stubs in two tabs, and a lost f
 | `contract/` | The Soroban contract and its tests |
 | `app/` | The demo: page, buyer's browser code, shop server |
 | `proof/` | The test of the two routes to an exchange |
-
-[MIT](LICENSE)
+| `video/` | The source of the demo video |
 
 ## The demo video
 
@@ -187,3 +186,6 @@ npm run record    # clicks through https://backstub.pages.dev and records it
 npm run render    # out/backstub-demo-1080p.mp4
 ```
 
+## License
+
+[MIT](LICENSE)
