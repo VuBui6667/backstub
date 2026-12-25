@@ -954,7 +954,8 @@ export async function answer(q, who) {
     } catch {
       throw new Say('Bad request.');
     }
-    if (name !== 'config') await prepared();
+    // These only read and write the book, so they don't wait for the accounts on Stellar.
+    if (!['config', 'offer', 'offered', 'accept'].includes(name)) await prepared();
     return out(200, await api[name](body ?? {}));
   } catch (e) {
     if (e instanceof Say) return out(e.code, { error: e.message, contract: e.contract });
