@@ -10,6 +10,9 @@ sent back to it can get lost. Stripe's docs warn about it: ["If your customer pa
 an exchange or omnibus wallet, they might not be able to recover refunded
 funds."](https://docs.stripe.com/payments/deposit-mode-stablecoin-payments)
 
+Some payment services email the buyer a link to type an address into. That works until
+someone else opens the email, or someone at the shop changes the address.
+
 With Backstub, the shop refunds a **stub** instead of an address. The buyer saves the
 stub at checkout with a fingerprint, face or device PIN. They need no wallet. When a
 refund arrives, they choose where it goes and approve it on their device.
@@ -21,7 +24,8 @@ refund arrives, they choose where it goes and approve it on their device.
 A [Soroban contract](contract/src/lib.rs) enforces them. It has no admin and no upgrade
 function.
 
-1. **Only the buyer picks the destination.** Their passkey signs the exact address and amount.
+1. **Only the buyer picks the destination.** Their passkey signs the exact address
+   the contract pays, and the amount. A refund to an exchange takes one more step, described below.
 2. **Never more than was paid.** Partial refunds add up, and the total stops at the order amount.
 3. **Each refund is collected once.** Every signature works for one stub, one time.
 
@@ -42,7 +46,7 @@ sequenceDiagram
     participant X as Exchange
     B->>B: Passkey approves a one-time account
     R->>O: Opens it (its key stays in the browser)
-    B->>B: Its key signs "all of it to the exchange, with this memo"
+    B->>B: Its key signs "all of it to the exchange, with this memo", then "close"
     B->>R: Both signatures
     R->>C: collect
     C->>O: USDC
@@ -50,10 +54,14 @@ sequenceDiagram
     O->>X: USDC with memo, then the account closes
 ```
 
-The second payment is signed before the stub pays out and never expires. The relay can
-finish the trip, but can't change where it goes. If the relay fails half way, the buyer's
-browser finishes it on the next visit. To an exchange it is an ordinary USDC payment with
-a memo.
+On this route the passkey signs the one-time account, and that account's key signs the
+exchange address and memo. Both happen in the buyer's browser. The second payment is signed
+before the stub pays out and never expires, so the relay can finish the trip but can't
+change where it goes. To an exchange it is an ordinary USDC payment with a memo.
+
+If something fails half way, the buyer's browser signs the payment again and finishes it,
+right then or on the next visit. A stranger can't jam it by sending money to the one-time
+account: the payment and the closing are separate transactions. `node e2e.mjs dust` tries.
 
 The contract can also pay a muxed `M…` address directly, in one step. That is Stellar's
 own recommendation for contract accounts, but the exchange has to support it.
@@ -102,6 +110,9 @@ The shop makes two contract calls. [`app/shop.mjs`](app/shop.mjs) shows both.
 | Checkout | `open(shop, order_hash, amount, buyer_key)` returns the stub ID |
 | Refund | `refund(stub_id, amount)`, as often as needed up to the order amount |
 
+The contract pays every `refund` it gets, up to the order amount. If an answer gets lost,
+read the stub before you ask again, as `shop.mjs` does.
+
 ## Tests
 
 ```sh
@@ -111,7 +122,8 @@ cd app && npm run test:browser  # whole journeys in Chromium, on testnet
 ```
 
 The browser tests need Playwright. They cover the normal path, a connection lost while
-the money is moving, a buyer who gives up half way, and a lost first device.
+the money is moving, a buyer who gives up half way, a stranger who tries to jam the
+transfer, and a lost first device.
 
 ## Limits
 
@@ -120,6 +132,11 @@ the money is moving, a buyer who gives up half way, and a lost first device.
 - **The page has to be honest.** A passkey prompt doesn't show the destination, so whoever
   controls the page could show one address and ask for a signature on another. For real use
   the page belongs on Backstub's domain, not on each shop's.
+- **Clearing the browser at the wrong moment can lose a refund.** For the few seconds it
+  spends in the one-time account, only that browser has the key. The payment is already
+  signed and with the relay by then, so both would have to fail.
+- **The shop can enrol the wrong device.** Someone at the checkout could save the stub with
+  their own passkey. The buyer has to do it on a device of theirs.
 - **The relay can stall.** It can't redirect a refund, but it can refuse to submit one.
   `collect` accepts a submission from anyone, though this demo only offers its own relay.
 - **Passkeys can be added, not removed.** A stub holds up to three.

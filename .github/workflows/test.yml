@@ -1,4 +1,4 @@
-name: Contract tests
+name: Tests
 on: [push, pull_request]
 permissions:
   contents: read
@@ -9,3 +9,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: cargo test --locked
         working-directory: contract
+  # Talks to Stellar's testnet with accounts made for this run.
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+        working-directory: app
+      - run: BACKSTUB_SEED=$(openssl rand -hex 32) npm test
+        working-directory: app

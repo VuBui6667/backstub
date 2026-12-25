@@ -46,16 +46,37 @@ test('the relay only opens the one-time account it was asked for', async () => {
   assert.equal((await post('openHop', { account: S.Keypair.random().publicKey(), xdr })).status, 400);
 });
 test('the relay won’t pay for just any transaction', async () => {
-  const k = S.Keypair.random(), b = () => new S.TransactionBuilder(new S.Account(k.publicKey(), '1'), { fee: '100', networkPassphrase: NET }).setTimeout(60);
-  const pay = S.Operation.payment({ destination: k.publicKey(), asset: USDC, amount: '1' }), drop = S.Operation.changeTrust({ asset: USDC, limit: '0' });
-  const spam = b().addOperation(S.Operation.bumpSequence({ bumpTo: '9' })).build();
-  const elsewhere = b().addOperation(pay).addOperation(drop).addOperation(S.Operation.accountMerge({ destination: k.publicKey() })).build();
-  const relayPays = b().addOperation(S.Operation.payment({ source: conf.relay, destination: k.publicKey(), asset: USDC, amount: '1' })).addOperation(drop).addOperation(S.Operation.accountMerge({ destination: conf.relay })).build();
-  const asRelay = new S.TransactionBuilder(new S.Account(conf.relay, '1'), { fee: '100', networkPassphrase: NET }).setTimeout(60).addOperation(pay).addOperation(drop).addOperation(S.Operation.accountMerge({ destination: conf.relay })).build();
-  for (const [n, t] of Object.entries({ spam, elsewhere, relayPays, asRelay })) assert.notEqual((await post('forward', { xdr: t.toXDR() })).status, 200, n);
+  const k = S.Keypair.random(), me = k.publicKey();
+  const tx = (ops, from = me) => { const b = new S.TransactionBuilder(new S.Account(from, '1'), { fee: '100', networkPassphrase: NET }).setTimeout(60); ops.forEach(o => b.addOperation(o)); return b.build().toXDR(); };
+  const op = S.Operation, pay = op.payment({ destination: me, asset: USDC, amount: '1' }), drop = op.changeTrust({ asset: USDC, limit: '0' });
+  const merge = op.accountMerge({ destination: conf.relay }), close = tx([drop, merge]);
+  const bad = {
+    'something else': { xdr: tx([op.bumpSequence({ bumpTo: '9' })]), close },
+    'another asset': { xdr: tx([op.payment({ destination: me, asset: S.Asset.native(), amount: '1' })]), close },
+    'closing elsewhere': { xdr: tx([pay]), close: tx([drop, op.accountMerge({ destination: me })]) },
+    'relay as payer': { xdr: tx([op.payment({ source: conf.relay, destination: me, asset: USDC, amount: '1' })]), close },
+    'relay as source': { xdr: tx([pay], conf.relay), close: tx([drop, merge], conf.relay) },
+    'relay closed': { close: tx([drop, merge], conf.relay) },
+    'two accounts': { xdr: tx([pay], conf.wallet), close },
+    'no closing': { xdr: tx([pay]) },
+    'not our account': { xdr: tx([pay]), close },
+    'not our account either': { xdr: tx([pay], conf.wallet), close: tx([drop, merge], conf.wallet) },
+  };
+  for (const [n, body] of Object.entries(bad)) assert.equal((await post('forward', body)).status, 400, n);
+});
+test('the relay opens no account without a refund waiting', async () => {
+  const h = S.Keypair.random().publicKey(), { xdr } = await post('hop', { account: h });
+  assert.equal((await post('openHop', { account: h, xdr })).status, 400);
+  assert.equal((await post('openHop', { id: 'ab'.repeat(32), account: h, xdr })).status, 422);
+  assert.equal((await post('openHop', { id, account: h, xdr })).status, 422);
+});
+test('asking twice for the same refund pays once', async () => {
+  const ask = () => post('refund', { id, amount: '10000000', had: '0' });
+  const [a, b] = await Promise.all([ask(), ask()]);
+  assert.ok(a.hash && !a.already);
+  assert.ok(b.already && !b.hash);
 });
 test('all three attacks are refused by the contract', async () => {
-  await post('refund', { id, amount: '10000000' });
   const got = await Promise.all(['nv', 'em', 'hi'].map(kind => post('attack', { id, kind })));
-  assert.deepEqual(got.map(g => [g.blocked, g.error]), [[true, 'signature'], [true, '#6'], [true, '#4']]);
+  assert.deepEqual(got.map(g => [g.blocked, g.error]), [[true, 'signature'], [true, 'signature'], [true, '#4']]);
 });

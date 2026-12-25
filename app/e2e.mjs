@@ -2,6 +2,7 @@
 //   node e2e.mjs exchange   nothing goes wrong
 //   node e2e.mjs retry      the answer gets lost half way, and a retry finishes it
 //   node e2e.mjs rescue     same, but the buyer gives up; the next visit finishes it
+//   node e2e.mjs dust      a stranger sends money to the one-time account to jam it
 //   node e2e.mjs spare      phone-sized; the first device is lost for good
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -31,6 +32,18 @@ async function person() {
       await this.tap('[data-a=yes]');
     },
   };
+}
+
+async function stranger() {
+  const S = await import('@stellar/stellar-sdk'), key = S.Keypair.random(), hz = new S.Horizon.Server('https://horizon-testnet.stellar.org');
+  const USDC = new S.Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
+  await fetch('https://friendbot.stellar.org?addr=' + key.publicKey());
+  const send = async (...ops) => {
+    const b = new S.TransactionBuilder(await hz.loadAccount(key.publicKey()), { fee: '10000', networkPassphrase: S.Networks.TESTNET }).setTimeout(60);
+    ops.forEach(o => b.addOperation(o)); const t = b.build(); t.sign(key); return hz.submitTransaction(t);
+  };
+  await send(S.Operation.changeTrust({ asset: USDC }), S.Operation.pathPaymentStrictSend({ sendAsset: S.Asset.native(), sendAmount: '10', destination: key.publicKey(), destAsset: USDC, destMin: '0.0000001', path: [] }));
+  return { dust: to => send(S.Operation.payment({ destination: to, asset: USDC, amount: '0.0000001' })) };
 }
 
 let me = await person();
@@ -71,20 +84,29 @@ try {
     for (const credential of credentials) await me.cdp.send('WebAuthn.addCredential', { authenticatorId: spare, credential });
     await me.p.goto(link); await me.h1('Now Maya'); await me.shot('linked'); await me.collect('wa');
   } else if (mode === 'exchange') await me.collect();
-  else {
+  else if (mode === 'dust') {
+    const { dust } = await stranger(); let hop;
+    await p.route('**/api/collect', async r => { hop = r.request().postDataJSON().to; await dust(hop); say('stranger sent 0.0000001 USDC to', hop); await r.continue(); });
+    await me.collect(); await h1('has her money'); say('collected all the same');
+    const there = () => fetch('https://horizon-testnet.stellar.org/accounts/' + hop).then(r => r.status);
+    if (await there() !== 200) throw new Error('the dust should have kept the account open');
+    await p.reload(); for (let i = 0; i < 20 && await there() === 200; i++) await p.waitForTimeout(1500);
+    if (await there() !== 404) throw new Error('one-time account still open'); say('next visit closed the one-time account');
+    await p.reload(); await p.waitForFunction(() => JSON.parse(localStorage.getItem('backstub-trips')).length === 0, null, { timeout: 15000 });
+  } else {
     // The stub pays out, then everything after that is cut off.
-    let cut = 1;
+    let cut = true;
+    await p.route('**/api/forward', r => cut ? r.abort() : r.continue());
     await p.route('**/api/collect', async r => {
-      if (cut-- <= 0) return r.continue();
-      const { next, ...body } = r.request().postDataJSON();
+      const { next, close, ...body } = r.request().postDataJSON();
       await fetch(url + 'api/collect', { method: 'POST', body: JSON.stringify(body) });
       await r.abort();
     });
     await me.collect();
-    await p.locator('.sheet .err').waitFor({ timeout: 90000 }); say('cut off:', await p.locator('.sheet .err').innerText());
+    await p.locator('.sheet .err').waitFor({ timeout: 90000 }); say('cut off:', await p.locator('.sheet .err').innerText()); cut = false;
     if (mode === 'rescue') {
       await tap('[data-a=close]'); await tap('#cta'); await h1('Crypto refunds');
-      const left = () => p.evaluate(() => JSON.parse(localStorage.getItem('backstub-trips') ?? '[]').length);
+      const left = () => p.evaluate(() => JSON.parse(localStorage.getItem('backstub-trips') ?? '[]').filter(t => !t.done).length);
       say('gave up and restarted; refunds still on the way:', await left());
       const sent = p.waitForResponse(r => r.url().endsWith('/api/forward'), { timeout: 60000 });
       await p.reload(); say('next visit finishes it:', (await (await sent).json()).hash);

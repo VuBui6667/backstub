@@ -24,6 +24,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 class Say extends Error { constructor(m, code = 400) { super(m); this.code = code; } }
 
 // ---- sending ----
+// A transaction expires before we stop waiting for it (see settle), so when we
+// say it didn't work, it can't still happen.
+const EXPIRES = 30;
 // One transaction at a time per account, so sequence numbers never collide.
 const line = new Map();
 const inLine = (k, job) => {
@@ -44,13 +47,13 @@ async function settle(hash) {
 async function push(tx) {
   const sent = await rpc.sendTransaction(tx);
   if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
-    console.error('send', sent.status, sent.errorResult?.result?.switch?.().name);
+    console.error('send', sent.status, JSON.stringify(sent.errorResult?.result ?? null)?.slice(0, 300));
     throw new Say('Stellar is busy. Try again.', 503);
   }
   return { hash: sent.hash, result: await settle(sent.hash) };
 }
 const send = (from, ops, { soroban, signers = [] } = {}) => inLine(from.publicKey(), async () => {
-  const b = new S.TransactionBuilder(await rpc.getAccount(from.publicKey()), { fee: soroban ? '100000' : '10000', networkPassphrase: NET }).setTimeout(60);
+  const b = new S.TransactionBuilder(await rpc.getAccount(from.publicKey()), { fee: soroban ? '100000' : '10000', networkPassphrase: NET }).setTimeout(EXPIRES);
   ops.forEach(o => b.addOperation(o));
   let tx = b.build();
   if (soroban) {
@@ -83,6 +86,7 @@ const addr = a => S.Address.fromString(a).toScVal();
 const hex = (v, n) => { if (typeof v !== 'string' || !new RegExp(`^[0-9a-f]{${n * 2}}$`).test(v)) throw new Say('Bad request.'); return Buffer.from(v, 'hex'); };
 const blob = v => { if (typeof v !== 'string' || v.length > 4096 || !/^([0-9a-f]{2})+$/.test(v)) throw new Say('Bad request.'); return Buffer.from(v, 'hex'); };
 const amount = v => { if (typeof v !== 'string' || !/^[1-9]\d{0,17}$/.test(v)) throw new Say('Bad amount.'); return BigInt(v); };
+const payee = v => { if (typeof v === 'string' && S.StrKey.isValidContract(v)) return v; return account(v); };
 const account = v => { if (typeof v !== 'string' || !S.StrKey.isValidEd25519PublicKey(v)) throw new Say('Bad address.'); return v; };
 const assertion = a => S.nativeToScVal(
   { auth_data: a.auth, client_data: a.client, key: a.key, signature: a.sig },
@@ -109,6 +113,21 @@ export const refill = need => inLine('refill', async () => {
   if (!(await fetch('https://friendbot.stellar.org?addr=' + k.publicKey())).ok) throw new Say('The demo shop is out of test money. Try again later.', 503);
   await send(k, [S.Operation.pathPaymentStrictSend({ sendAsset: S.Asset.native(), sendAmount: '9000', destination: shop.publicKey(), destAsset: USDC, destMin: String(need), path: [] })]);
 });
+
+// Opening stubs and one-time accounts uses up XLM. Top up long before it runs out.
+let fuelled = 0;
+async function fuel() {
+  if (Date.now() - fuelled < 6e5) return;
+  fuelled = Date.now();
+  for (const k of [relay, shop]) {
+    const a = await horizon.loadAccount(k.publicKey()), xlm = Number(a.balances.find(b => b.asset_type === 'native').balance);
+    if (xlm - (2 + a.subentry_count + a.num_sponsoring - a.num_sponsored) / 2 > 2000) continue;
+    const more = S.Keypair.random();
+    if (!(await fetch('https://friendbot.stellar.org?addr=' + more.publicKey())).ok) throw new Error('friendbot is out');
+    return void await send(more, [S.Operation.accountMerge({ destination: k.publicKey() })]);
+  }
+}
+const topUp = () => { fuel().catch(e => console.error('fuel', e.message)); };
 
 async function prepare() {
   await Promise.all([shop, relay, exchange, wallet].map(async k => {
@@ -143,14 +162,21 @@ const api = {
   },
   async open({ key }) {
     const k = hex(key, 65);
+    topUp();
     const r = await send(shop, [contract.call('open', addr(shop.publicKey()), bytes(crypto.randomBytes(32)), i128(PAID), bytes(k))], { soroban: true });
     return { id: Buffer.from(S.scValToNative(r.result.returnValue)).toString('hex'), hash: r.hash };
   },
-  async refund({ id, amount: a }) {
+  // `had` is the total the caller last saw refunded. If this refund is already on
+  // top of it, the answer got lost and the caller is asking again.
+  refund({ id, amount: a, had }) {
     const sid = hex(id, 32), n = amount(a);
-    await stub(sid);
-    if (n <= PAID) await refill(Number(n) / 1e7);
-    return { hash: (await send(shop, [contract.call('refund', bytes(sid), i128(n))], { soroban: true })).hash };
+    if (had !== undefined && had !== '0') amount(had);
+    return inLine('refund' + id, async () => {
+      const s = await stub(sid);
+      if (had !== undefined && s.refunded === BigInt(had) + n) return { hash: null, already: true };
+      if (n <= PAID) await refill(Number(n) / 1e7);
+      return { hash: (await send(shop, [contract.call('refund', bytes(sid), i128(n))], { soroban: true })).hash };
+    });
   },
   // The attacks run against the live contract. A refused call never becomes a
   // transaction, so there is no hash to show, only the contract's own error.
@@ -158,9 +184,13 @@ const api = {
     const sid = hex(id, 32), s = await stub(sid), left = s.refunded - s.collected, to = relay.publicKey();
     let op;
     if (kind === 'hi') op = contract.call('refund', bytes(sid), i128(PAID * 10n));
-    else if (kind === 'nv' || kind === 'em') {
+    else if (kind === 'nv') { // send it to a staff wallet, with a signature of their own
       const ask = await simulate(contract.call('collect_challenge', bytes(sid), addr(to), i128(left)));
-      op = contract.call('collect', bytes(sid), addr(to), i128(left), assertion({ ...await forge(ask), key: kind === 'nv' ? 0 : 1 }));
+      op = contract.call('collect', bytes(sid), addr(to), i128(left), assertion({ ...await forge(ask), key: 0 }));
+    } else if (kind === 'em') { // add a phone of their own to the stub
+      const phone = bytes(crypto.createECDH('prime256v1').generateKeys());
+      const ask = await simulate(contract.call('add_key_challenge', bytes(sid), phone));
+      op = contract.call('add_key', bytes(sid), phone, assertion({ ...await forge(ask), key: 0 }));
     } else throw new Say('Bad request.');
     try { await simulate(op); } catch (e) { if (e.contract) return { blocked: true, error: e.contract }; throw e; }
     return { blocked: false };
@@ -170,11 +200,11 @@ const api = {
   },
   // `next` is the buyer's second hop to an exchange, signed before the stub pays
   // out. Sending both here means a closed tab can't leave the money half way.
-  async collect({ id, to, amount: a, sig, next }) {
-    const then = next === undefined ? null : onward(next);
+  async collect({ id, to, amount: a, sig, next, close }) {
+    const then = next === undefined ? null : onward(next, close);
     if (then && then.source !== to) throw new Say('Bad request.');
-    const r = await send(relay, [contract.call('collect', bytes(hex(id, 32)), addr(account(to)), i128(amount(a)), signed(sig))], { soroban: true });
-    return then ? pass(then) : { hash: r.hash };
+    const r = await send(relay, [contract.call('collect', bytes(hex(id, 32)), addr(payee(to)), i128(amount(a)), signed(sig))], { soroban: true });
+    return then ? finish(then) : { hash: r.hash };
   },
   // A one-time account that carries the memo to an exchange. The buyer's browser
   // holds its key; the relay only pays for it.
@@ -184,26 +214,45 @@ const api = {
     hopOps(h).forEach(o => tx.addOperation(o));
     return { xdr: tx.build().toXDR() };
   },
-  async openHop({ account: a, xdr }) {
+  async openHop({ id, account: a, xdr }) {
     const h = account(a), theirs = parse(xdr);
     const want = JSON.stringify(hopOps(h).map(o => o.toXDR('base64')));
     if (theirs.source !== relay.publicKey() || Number(theirs.fee) > 40000 || JSON.stringify(theirs.toEnvelope().v1.tx.operations.map(o => o.toXDR('base64'))) !== want) throw new Say('Bad request.');
+    // Each one ties up some of the relay's XLM, so it has to be for a refund that is waiting.
+    const s = await stub(hex(id, 32));
+    if (s.refunded === s.collected) throw new Say('There’s nothing left on this stub.', 422);
+    hops.set(id, (hops.get(id) ?? 0) + 1);
+    if (hops.get(id) > 8) throw new Say('Too many tries. Come back in an hour.', 429);
+    topUp();
     return inLine(relay.publicKey(), async () => { theirs.sign(relay); return { hash: (await push(theirs)).hash }; });
   },
-  forward: ({ xdr }) => pass(onward(xdr)),
+  async forward({ xdr, close }) {
+    const then = onward(xdr, close), a = await horizon.loadAccount(then.source).catch(() => null);
+    if (a?.sponsor !== relay.publicKey()) throw new Say('Bad request.');
+    return finish(then);
+  },
 };
-function onward(xdr) {
-  const inner = parse(xdr), [pay, drop, close] = inner.operations;
-  const ok = inner.operations.length === 3 && pay.type === 'payment' && pay.asset.equals(USDC) && drop.type === 'changeTrust'
-    && close.type === 'accountMerge' && close.destination === relay.publicKey() && inner.operations.every(o => !o.source);
-  if (!ok) throw new Say('Bad request.');
-  return inner;
+/** Checks what a one-time account signed: a USDC payment, and closing itself into the relay. */
+function onward(xdr, close) {
+  const pay = xdr === undefined ? null : parse(xdr), shut = parse(close), source = shut.source;
+  const own = t => t.source === source && t.operations.every(o => !o.source);
+  const [p] = pay?.operations ?? [], [drop, merge] = shut.operations;
+  if (source === relay.publicKey() || !own(shut) || shut.operations.length !== 2 || drop.type !== 'changeTrust' || merge.type !== 'accountMerge' || merge.destination !== relay.publicKey()
+    || pay && (!own(pay) || pay.operations.length !== 1 || p.type !== 'payment' || !p.asset.equals(USDC))) throw new Say('Bad request.');
+  return { source, pay, shut };
 }
-const pass = inner => inLine(relay.publicKey(), async () => {
-  const bump = S.TransactionBuilder.buildFeeBumpTransaction(relay, '10000', inner, NET);
-  bump.sign(relay);
-  return { hash: (await push(bump)).hash };
-});
+/** Pays the network fee for the payment, then closes the account behind it. */
+async function finish({ pay, shut }) {
+  const bump = inner => { const b = S.TransactionBuilder.buildFeeBumpTransaction(relay, '10000', inner, NET); b.sign(relay); return b; };
+  const r = pay ? await push(bump(pay)) : null;
+  // Nobody waits for the closing. If it fails, the buyer's browser tries again on the next visit.
+  // Stellar's server may need a moment to notice the payment, hence the second try.
+  const send = () => rpc.sendTransaction(bump(shut)).then(s => s.status !== 'ERROR', () => false);
+  const closing = send().then(ok => ok || sleep(3000).then(send));
+  if (!pay) await closing;
+  return { hash: r?.hash ?? null };
+}
+const hops = new Map(); // one-time accounts per stub, this hour
 const hopOps = h => [
   S.Operation.beginSponsoringFutureReserves({ sponsoredId: h }),
   S.Operation.createAccount({ destination: h, startingBalance: '0' }),
@@ -227,7 +276,7 @@ export async function answer(q, who) {
     const name = path.match(/^\/api\/(\w+)$/)?.[1];
     if (q.method !== 'POST' || !Object.hasOwn(api, name ?? '')) return out(404, { error: 'Not found.' });
     const now = Math.floor(Date.now() / 36e5);
-    if (now !== hour) { hits.clear(); hour = now; }
+    if (now !== hour) { hits.clear(); hops.clear(); hour = now; }
     hits.set(who, (hits.get(who) ?? 0) + 1);
     if (hits.get(who) > 600) throw new Say('Too many tries. Come back in an hour.', 429);
     const raw = await q.text();

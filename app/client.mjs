@@ -20,6 +20,10 @@ const big = (n, len) => { const o = new Uint8Array(len); for (let i = len - 1; i
 const K = 'backstub';
 const load = () => { try { return JSON.parse(localStorage.getItem(K)) ?? {}; } catch { return {}; } };
 const save = x => localStorage.setItem(K, JSON.stringify({ ...load(), ...x }));
+// Opening another stub or starting again puts the current one aside, by its ID.
+const OLD = 'backstub-stubs';
+const aside = () => { try { return JSON.parse(localStorage.getItem(OLD)) ?? {}; } catch { return {}; } };
+const putAside = () => { const s = load(); if (s.stub) localStorage.setItem(OLD, JSON.stringify({ ...aside(), [s.stub]: s })); localStorage.removeItem(K); };
 
 async function post(name, body = {}) {
   let r;
@@ -79,7 +83,8 @@ const message = async (tag, s, id, ...rest) => sha(join(enc.encode(tag), await s
 const usdc = a => a?.balances.find(b => b.asset_code === 'USDC' && b.asset_issuer === USDC.issuer)?.balance;
 
 // Refunds on their way to an exchange. Each has a one-time account whose key is
-// only here, so an entry is dropped only once that account is gone.
+// only here, so an entry is dropped only once that account is gone. `sent` lists
+// every payment we signed for it, because any of them may be the one that landed.
 const TK = 'backstub-trips';
 const trips = () => { try { return JSON.parse(localStorage.getItem(TK)) ?? []; } catch { return []; } };
 const saveTrip = t => localStorage.setItem(TK, JSON.stringify([...trips().filter(x => x.key !== t.key), t]));
@@ -89,29 +94,36 @@ const asked = e => e?.name === 'NotAllowedError' ? new Error('Not approved. Try 
 
 const live = {
   keep: page => save({ page }),
-  forget() { localStorage.removeItem(K); history.replaceState(null, '', location.pathname); },
+  forget() { putAside(); history.replaceState(null, '', location.pathname); },
   link: () => `${location.origin}${location.pathname}?stub=${load().stub}`,
 
   /** What this page should show: where we left off, or the stub in the link. */
   async resume() {
-    live.rescue().catch(() => {});
+    tidy();
     const id = new URLSearchParams(location.search).get('stub');
     if (!id || id === load().stub) return load().page;
     if (!/^[0-9a-f]{64}$/.test(id)) throw new Error('That stub link is broken. Copy it again.');
+    const known = aside()[id];
+    if (known?.page) { putAside(); save(known); return known.page; }
     const s = await readStub(id);
-    localStorage.removeItem(K);
+    putAside();
     save({ stub: id, creds: [] });
     const cents = n => Number(n / 100000n);
     return { linked: 1, pass: 1, ref: cents(s.refunded), got: cents(s.collected), go: 1, two: s.keys.length > 1 ? 1 : 0, log: [['Opened from a stub link', 0, '']], done: [(cents(s.collected) / 100).toFixed(2)] };
   },
 
-  /** Finishes any refund that got stuck between the stub and an exchange. */
+  /** Finishes any refund that got stuck on its way to an exchange, and closes the accounts left behind. */
   async rescue() {
-    for (const t of trips()) {
-      const a = await acct(Keypair.fromSecret(t.key).publicKey());
-      if (Number(usdc(a)) > 0) await post('forward', { xdr: t.xdr }).then(() => dropTrip(t), () => {});
-      else if (!a && Date.now() - t.at > 864e5) dropTrip(t);
-    }
+    for (const t of trips()) try {
+      const hop = Keypair.fromSecret(t.key), a = await acct(hop.publicKey()), old = Date.now() - t.at > 6e5;
+      if (!a) { if (t.done || old) dropTrip(t); continue; }
+      const has = units(a);
+      if (!has && !t.done && !old) continue; // the stub may be paying right now
+      const next = onward(hop, a, { addr: t.addr, memo: t.memo, amount: has }, await config(), t.sent);
+      saveTrip({ ...next, done: t.done });
+      await post('forward', { xdr: next.xdr, close: next.close });
+      saveTrip({ ...next, done: 1 });
+    } catch { /* tidy tries again, and so does the next visit */ }
   },
   async sample(to) { const c = await config(); return { addr: to === 'ex' ? c.exchange : c.wallet, memo: to === 'ex' ? '555001' : '' }; },
 
@@ -157,11 +169,21 @@ const live = {
     return {};
   },
 
-  refund: cents => post('refund', { id: load().stub, amount: String(BigInt(cents) * 100000n) }),
+  /** `had` is what the stub held before, so asking twice can't pay twice. */
+  refund: (cents, had) => post('refund', { id: load().stub, amount: String(BigInt(cents) * 100000n), had: String(BigInt(had) * 100000n) }),
   attack: kind => post('attack', { id: load().stub, kind }),
 
   /** Checks the destination before anyone is asked to approve anything. */
   async check(addr, memo) {
+    if (StrKey.isValidContract(addr)) {
+      // A smart wallet. The stub can pay it straight away, as long as it's there.
+      if ([CONTRACT, USDC.contractId(NET)].includes(addr)) throw new Error('That’s not a wallet. The money would be lost there.');
+      const r = await chain.getLedgerEntries(new Contract(addr).getFootprint()).catch(() => { throw new Error('Can’t reach Stellar. Check your connection.'); });
+      if (!r.entries.length) throw new Error('No smart wallet exists at that address yet.');
+      await config();
+      live.now = await readStub(load().stub);
+      return;
+    }
     if (!StrKey.isValidEd25519PublicKey(addr)) throw new Error('That address has a typo. Copy it again.');
     if (enc.encode(memo).length > 28) throw new Error('That memo is too long. Stellar allows 28 characters.');
     const a = await acct(addr);
@@ -198,46 +220,78 @@ const live = {
       const mine = tx.operations.map(o => o.type + (o.source ? '*' : ''));
       if (tx.source !== c.relay || mine.join() !== 'beginSponsoringFutureReserves,createAccount,changeTrust*,endSponsoringFutureReserves*') throw new Error('The shop sent something unexpected. Nothing was signed.');
       tx.sign(hop);
-      try { await post('openHop', { account: to, xdr: tx.toXDR() }); break; } catch (e) { if (await acct(to)) break; if (n === 3) throw e; }
+      try { await post('openHop', { id: stub, account: to, xdr: tx.toXDR() }); break; } catch (e) { if (await acct(to)) break; if (n === 3) throw e; }
     }
     let there;
     for (let i = 0; !there && i < 20; i++) { if (i) await new Promise(r => setTimeout(r, 700)); there = await acct(to); }
     if (!there) throw new Error('Stellar didn’t answer. Try again.');
     // Signed before the stub pays out. It fits this address, memo and amount only,
     // and never expires, so whoever submits it can finish the trip but not change it.
+    // Closing the account is a second transaction: money sent here by a stranger
+    // can hold up the closing, but not the payment.
     const t = onward(hop, there, { addr, memo, amount: left }, c);
     saveTrip(t); save({ trip: t });
     say('Sending it with your memo…');
-    const { hash } = await post('collect', { id: stub, to, amount: String(left), sig, next: t.xdr });
-    dropTrip(t); save({ trip: { ...t, hash } });
-    return { hash, addr, memo };
+    try {
+      const { hash } = await post('collect', { id: stub, to, amount: String(left), sig, next: t.xdr, close: t.close });
+      return arrived(t, { hash, addr, memo });
+    } catch (e) {
+      // The money may have left the stub all the same. Then take it from there.
+      try { return await live.finish(t, { addr, memo }, c, say); } catch { throw e; }
+    }
   },
 
   async finish(t, { addr, memo }, c, say) {
     say('Sending it with your memo…');
-    const hop = Keypair.fromSecret(t.key), a = await acct(hop.publicKey());
-    if (a) {
-      if (!(Number(usdc(a)) > 0)) throw new Error('Stellar didn’t answer. Try again.');
-      if (addr !== t.addr || memo !== t.memo) saveTrip(t = onward(hop, a, { addr, memo, amount: BigInt(usdc(a).replace('.', '')) }, c));
-      t.hash = (await post('forward', { xdr: t.xdr })).hash;
-      save({ trip: t });
+    const hop = Keypair.fromSecret(t.key);
+    for (let n = 1; ; n++) {
+      for (const s of t.sent) if (await landed(s.hash)) return arrived(t, s);
+      const a = await acct(hop.publicKey()), has = units(a);
+      if (!has) throw new Error('Stellar didn’t answer. Try again.');
+      // Signed afresh for whatever is there now: a payment that failed can't be sent again.
+      t = onward(hop, a, { addr, memo, amount: has }, c, t.sent);
+      saveTrip(t); save({ trip: t });
+      try { return arrived(t, { hash: (await post('forward', { xdr: t.xdr, close: t.close })).hash, addr, memo }); }
+      catch (e) { if (n === 3) throw e; }
+      await new Promise(r => setTimeout(r, 1500));
     }
-    dropTrip(t);
-    return t;
   },
 };
 
-function onward(hop, account, { addr, memo, amount }, c) {
-  const n = amount.toString().padStart(8, '0');
-  const b = new TransactionBuilder(new Account(account.id, account.sequence), { fee: '100', networkPassphrase: NET })
-    .addOperation(Operation.payment({ destination: addr, asset: USDC, amount: n.slice(0, -7) + '.' + n.slice(-7) }))
-    .addOperation(Operation.changeTrust({ asset: USDC, limit: '0' }))
-    .addOperation(Operation.accountMerge({ destination: c.relay }))
-    .setTimeout(0);
-  if (memo) b.addMemo(Memo.text(memo));
-  const tx = b.build();
-  tx.sign(hop);
-  return { key: hop.secret(), addr, memo, xdr: tx.toXDR(), hash: tx.hash().toString('hex'), at: Date.now() };
+const units = a => BigInt((usdc(a) ?? '0').replace('.', ''));
+async function landed(hash) {
+  const r = await fetch(`${HZ}/transactions/${hash}`).catch(() => { throw new Error('Can’t reach Stellar. Check your connection.'); });
+  if (r.status === 404) return false;
+  if (!r.ok) throw new Error('Stellar didn’t answer. Try again.');
+  return (await r.json()).successful;
+}
+let tidying;
+/** Looks after unfinished trips for a minute or so. */
+function tidy(n = 6) {
+  clearTimeout(tidying);
+  live.rescue().catch(() => {}).then(() => { if (n > 1 && trips().length) tidying = setTimeout(tidy, 8000, n - 1); });
+}
+/** The money is there. The entry stays until the one-time account is closed too. */
+function arrived(t, { hash, addr, memo }) {
+  t = { ...t, done: 1, sent: [{ hash, addr, memo }, ...t.sent] };
+  saveTrip(t); save({ trip: t });
+  clearTimeout(tidying); tidying = setTimeout(tidy, 8000);
+  return { hash, addr, memo };
+}
+
+function onward(hop, account, { addr, memo, amount }, c, before = []) {
+  const n = amount.toString().padStart(8, '0'), from = new Account(account.id, account.sequence);
+  const tx = (ops, note) => {
+    const b = new TransactionBuilder(from, { fee: '100', networkPassphrase: NET }).setTimeout(0);
+    ops.forEach(o => b.addOperation(o));
+    if (note) b.addMemo(Memo.text(note));
+    const t = b.build();
+    t.sign(hop);
+    return t;
+  };
+  const pay = amount ? tx([Operation.payment({ destination: addr, asset: USDC, amount: n.slice(0, -7) + '.' + n.slice(-7) })], memo) : null;
+  const close = tx([Operation.changeTrust({ asset: USDC, limit: '0' }), Operation.accountMerge({ destination: c.relay })]);
+  return { key: hop.secret(), addr, memo, xdr: pay?.toXDR(), close: close.toXDR(), sent: pay ? [{ hash: hex(pay.hash()), addr, memo }, ...before] : before, at: Date.now() };
 }
 
 function rawSig(der) {
