@@ -15,7 +15,7 @@ async def speak(s):
         try:
             words=[]; mp3=f"{R}/public/vo/{s['id']}.mp3"
             with open(mp3,'wb') as f:
-                async for c in edge_tts.Communicate(say,VOICE,rate='+4%',boundary='WordBoundary',proxy=os.environ.get('HTTPS_PROXY')).stream():
+                async for c in edge_tts.Communicate(say,VOICE,rate='+12%',boundary='WordBoundary',proxy=os.environ.get('HTTPS_PROXY')).stream():
                     if c['type']=='audio': f.write(c['data'])
                     elif c['type']=='WordBoundary': words.append((c['text'],c['offset']/1e7,(c['offset']+c['duration'])/1e7))
             break

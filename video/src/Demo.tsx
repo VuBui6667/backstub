@@ -4,14 +4,14 @@ import voice from './voice.json';
 import rec from './rec.json';
 import tx from './tx.json';
 
-const FPS = 30, LEAD = 8;
+const FPS = 30, LEAD = 5;
 type Cue = { text: string; start: number; end: number; words: [string, number][] };
 const V = voice as unknown as Record<string, { seconds: number; cues: Cue[] }>;
 const C = { bg: '#e8e5df', card: '#f8f6f3', soft: '#dcd8d0', ink: '#121211', mute: '#5d5a54', line: '#cbc5ba', act: '#2138e6', lamp: '#e8743a', bad: '#a8201a', ok: '#176238' };
 const ORDER = ['hook', 'stat', 'sale', 'save', 'short', 'open', 'ask', 'refund', 'collect', 'proof', 'attack', 'link', 'how', 'app', 'more', 'outro'];
 /** Seconds each scene stays after its last word. */
-const TAIL: Record<string, number> = { stat: 0.8, open: 0.9, refund: 0.8, collect: 2.6, proof: 1.4, how: 0.9, app: 1.4, more: 1, outro: 3.2 };
-const len = (id: string) => LEAD + Math.ceil((V[id].seconds + (TAIL[id] ?? 0.35)) * FPS);
+const TAIL: Record<string, number> = { hook: 0.6, stat: 0.5, open: 0.6, refund: 0.5, collect: 1.3, proof: 0.7, app: 1.1, outro: 2.4 };
+const len = (id: string) => LEAD + Math.ceil((V[id].cues.slice(-1)[0].end + (TAIL[id] ?? 0.3)) * FPS);
 export const total = ORDER.reduce((n, id) => n + len(id), 0);
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const, ease = Easing.bezier(0.3, 0, 0.1, 1);
@@ -33,18 +33,27 @@ type Clip = { ev: Record<string, number>; clicks: { name: string; x: number; y: 
 const clips = rec as unknown as Record<string, Clip>;
 const WIDE = { s: 1, x: 640, y: 360 }, H = clips.home.ev, A = clips.app.ev, E = clips.seller.ev;
 /** The sale is filmed on two screens with one clock, so a cut always happens on both. `who` is the screen to look at. */
+const T0 = -LEAD / FPS, say = (id: string, i: number) => V[id].cues[i].start;
+/** The scene opens so that something in the recording happens at `t`. */
+const open = (ev: number, t: number): Part => ({ from: ev - t + T0, at: T0 });
+/** Skips ahead to a click, just before the pointer sets off for it. */
+const skip = (ev: number, t: number): Part => ({ from: ev - 0.65, at: t - 0.65 });
+/** Skips the wait, to when something has just appeared. */
+const cut = (ev: number, t: number): Part => ({ from: ev + 0.1, at: t });
 const SALE: Record<string, { parts: Part[]; who: [number, 'seller' | 'buyer' | 'both'][]; big?: [ReactNode, string] }> = {
-  sale: { parts: [{ from: E.add - 4.3, at: -0.3 }], who: [[0, 'both'], [3.4, 'seller']] },
-  save: { parts: [{ from: E.opened - 0.1, at: -0.3 }], who: [[0, 'buyer']], big: [<>A refund stub, saved<br />with a passkey</>, 'So nobody else can say where a refund goes.'] },
-  short: { parts: [{ from: E.details + 3.2, at: -0.3 }, { from: E.missing + 0.1, at: 4.2 }, { from: E.paid + 0.1, at: 9.2 }], who: [[0, 'buyer'], [4.4, 'both']], big: [<>Paid straight from<br />an exchange</>, 'The memo tells the seller which order it’s for.'] },
-  open: { parts: [{ from: E.open - 1.9, at: -0.3 }, { from: E.ready + 0.1, at: 2.5 }], who: [[0, 'seller'], [2.6, 'both']] },
-  ask: { parts: [{ from: E.ask - 1.4, at: -0.3 }], who: [[0, 'buyer']], big: [<>Something wrong?<br />Ask from the stub</>, 'The buyer’s passkey signs the request.'] },
-  refund: { parts: [{ from: E.requests - 1.2, at: -0.3 }, { from: E.arrived + 0.1, at: 4.9 }], who: [[0, 'seller'], [5, 'both']] },
-  collect: { parts: [{ from: E.collect - 1.3, at: -0.3 }, { from: E.sent + 0.1, at: 7.2 }], who: [[0, 'buyer'], [7.3, 'both']], big: [<>Only the buyer<br />picks the address</>, 'Their passkey approves it, on their own device.'] },
+  sale: { parts: [open(E.add, 2)], who: [[0, 'both'], [1.1, 'seller']] },
+  save: { parts: [open(E.opened, -0.3), skip(E.save, say('save', 1) + 0.1)], who: [[0, 'buyer']], big: [<>A refund stub, saved<br />with a passkey</>, 'So nobody else can say where a refund goes.'] },
+  short: { parts: [{ from: E.details + 3.7, at: T0 }, cut(E.missing, say('short', 1) + 0.4), cut(E.paid, say('short', 2) + 1.5)], who: [[0, 'buyer'], [say('short', 1) + 0.5, 'both']], big: [<>Paid straight from<br />an exchange</>, 'The memo tells the seller which order it’s for.'] },
+  open: { parts: [open(E.open, 0.9), cut(E.ready, 1.7)], who: [[0, 'seller'], [1.8, 'both']] },
+  ask: { parts: [open(E.ask, 0.8)], who: [[0, 'buyer']], big: [<>Something wrong?<br />Ask from the stub</>, 'The buyer’s passkey signs the request.'] },
+  refund: { parts: [open(E.requests, 0.6), cut(E.orders + 0.1, 4.2)], who: [[0, 'seller'], [4.2, 'both']] },
+  collect: { parts: [open(E.collect, 0.7), cut(E.sent, 6.5)], who: [[0, 'buyer'], [6.6, 'both']], big: [<>Only the buyer<br />picks the address</>, 'Their passkey approves it, on their own device.'] },
 };
+/** When Backstub's small window opens over the app. */
+const POP = say('app', 1) - 0.25;
 const LIVE: Record<string, { clip: string; parts: Part[]; looks: Look[] }> = {
-  attack: { clip: 'home', parts: [{ from: H.nv - 3.5, at: -0.3 }], looks: [{ at: 0.9, s: 1.3, x: 430, y: 420 }, { at: 8.4, ...WIDE }] },
-  app: { clip: 'app', parts: [{ from: A.buy - 1.6, at: -0.3 }, { from: A.ask - 1.7, at: 1.5 }, { from: A.heard - 0.4, at: 7.4 }], looks: [] },
+  attack: { clip: 'home', parts: [open(H.nv, say('attack', 1) + 0.3), skip(H.em, say('attack', 2) + 0.3), skip(H.hi, say('attack', 3) + 0.5)], looks: [{ at: 0.5, s: 1.3, x: 430, y: 420 }, { at: say('attack', 4) - 0.3, ...WIDE }] },
+  app: { clip: 'app', parts: [open(A.buy, 1.05), { from: A.ask - 1, at: POP - 1.2 }, { from: A.heard + 0.1, at: POP + 3 }], looks: [{ at: POP + 3.1, s: 1.2, x: 1000, y: 362 }] },
 };
 // Nothing may be shown twice: every stretch starts after the one before it, across scenes too.
 const seen: Record<string, number> = {};
@@ -67,10 +76,10 @@ const Hand = ({ at }: { at: { x: number; y: number; down: boolean } }) => (
 );
 /** Backstub's small window, over the app that opened it. */
 function Popup() {
-  const t = useT(), from = 3.45, to = 7.7, W = clips.window.ev, s = 1.24, w = 440 * s, h = 640 * s;
+  const t = useT(), from = POP, to = POP + 3.5, W = clips.window.ev, s = 1.24, w = 440 * s, h = 640 * s;
   // The window ends on the buyer's answer, whatever the network took.
-  const parts = [{ from: 0.4, at: from }, { from: W.sent - 0.1, at: 6.8 }];
-  if (W.send - 0.1 > 6.8 - from) throw new Error('the window sends too late');
+  const parts = [{ from: 0.4, at: from }, { from: W.sent - 0.1, at: POP + 2.5 }];
+  if (W.send - 0.2 > 2.5) throw new Error('the window sends too late');
   const part = t < parts[1].at ? parts[0] : parts[1], k = on(t, from, 0.3) * (1 - on(t, to - 0.15, 0.2)), f = (x: number) => Math.round(x * FPS) + LEAD;
   return (
     <div style={{ ...box((1920 - w) / 2, 60, w, h + 44), borderRadius: 16, overflow: 'hidden', background: '#dedbd4', boxShadow: '0 30px 90px rgba(10,14,60,.45)', opacity: k, scale: String(mix(0.94, 1, on(t, from, 0.3))) }}>
@@ -83,6 +92,8 @@ function Popup() {
   );
 }
 const ST = { x: 160, y: 36, w: 1600, h: 900 };
+/** What to look at on the buyer's payment details, as the voice names it: word, top, height. */
+const MARKS: [string, number, number][] = [['address', 251, 130], ['memo', 392, 88]];
 /** One of the two screens. `w` and `h` are its page, in pixels. */
 function Screen({ id, clip, w, h, k, x, y, on: lit }: { id: string; clip: 'seller' | 'buyer'; w: number; h: number; k: number; x: number; y: number; on: number }) {
   const t = useT(), { parts } = SALE[id], part = [...parts].reverse().find((p) => t >= p.at) ?? parts[0], s = part.from + t - part.at;
@@ -98,6 +109,10 @@ function Screen({ id, clip, w, h, k, x, y, on: lit }: { id: string; clip: 'selle
           </Sequence>
         ))}
         {clip === 'seller' && <Hand at={hand} />}
+        {clip === 'buyer' && id === 'short' && t < parts[1].at && MARKS.map(([word, y, tall]) => {
+          const k = on(t, V.short.cues[0].words.find(([w]) => w === word)![1] - 0.15, 0.3);
+          return <i key={word} style={{ ...box(10, y, w - 20, tall), boxSizing: 'border-box', borderRadius: 14, border: `3px solid ${C.act}`, background: 'rgba(33,56,230,.09)', opacity: k, scale: String(mix(1.05, 1, k)) }} />;
+        })}
         {clip === 'buyer' && tap !== undefined && <i style={{ ...box(hand.x - 26, hand.y - 26, 52, 52), borderRadius: 26, background: 'rgba(18,18,17,.28)', border: '2px solid rgba(255,255,255,.8)', boxSizing: 'border-box', scale: String(interpolate(tap, [-0.12, 0, 0.35], [1.25, 0.9, 1.3], clamp)), opacity: interpolate(tap, [-0.12, 0, 0.2, 0.35], [0, 1, 1, 0], clamp) }} />}
       </div>
       <div style={{ position: 'absolute', inset: 0, background: '#1a2cb8', opacity: 0.62 * (1 - lit) }} />
@@ -139,7 +154,7 @@ function Live({ id }: { id: string }) {
               <OffthreadVideo src={staticFile(`rec/${clip}.mp4`)} trimBefore={Math.round(p.from * FPS)} muted style={{ width: 1280, height: 720, display: 'block' }} />
             </Sequence>
           ))}
-          {!(id === 'app' && t > 3.6 && t < 7.6) && <Hand at={hand} />}
+          {!(id === 'app' && t > POP + 0.15 && t < POP + 3.4) && <Hand at={hand} />}
         </div>
       </div>
       <div style={{ ...box(ST.x, 1034, ST.w), textAlign: 'right', fontSize: 22, color: '#c3caff' }}>{id === 'app' ? 'Recorded on Side B, a made-up record store on another website.' : 'Recorded on backstub.pages.dev.'} Waiting times are cut.</div>
@@ -210,7 +225,7 @@ function Hook() {
 }
 
 function Stat() {
-  const t = useT(), c = V.stat.cues.map((x) => x.start), k = on(t, c[0] + 1.4, 1.1);
+  const t = useT(), c = V.stat.cues.map((x) => x.start), k = on(t, c[0] + 1.2, 2.4);
   return (
     <Card>
       <div style={{ position: 'absolute', inset: 0 }}>
@@ -225,7 +240,7 @@ function Stat() {
 
 const pay = tx._embedded.records[0], short = (a: string) => `${a.slice(0, 6)}…${a.slice(-6)}`;
 function Proof() {
-  const t = useT(), c = V.proof.cues.map((x) => x.start), hit = on(t, c[1] + 1.8, 0.5);
+  const t = useT(), c = V.proof.cues.map((x) => x.start), hit = on(t, c[1] + 1.3, 0.4);
   const rows: [string, string][] = [['From', `${short(pay.from)}, the one-time account`], ['To', `${short(pay.to)}, our test exchange`], ['Memo', pay.transaction.memo], ['Ledger', pay.transaction.ledger.toLocaleString('en-US')], ['Closed', `${pay.transaction.created_at.slice(0, 16).replace('T', ', ')} UTC`]];
   return (
     <Card>

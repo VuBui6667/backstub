@@ -105,7 +105,6 @@ async function app() {
   const f = await film(p, 'app');
   await f.press('.go', 'buy', 'start', 2.5);
   await done(0); f.on('paid');
-  await f.press('#flip', 'code', 'paid', 0.8);
   let [w] = await Promise.all([p.waitForEvent('popup'), p.locator('.go').click()]);
   const keysOf = await device(w), closed = w.waitForEvent('close');
   await w.locator('[data-a=save]').click();
@@ -121,8 +120,8 @@ async function app() {
   await w.locator('[data-a=send]').waitFor({ timeout: 60000 });
   await wait(500);
   const g = await film(w, 'window');
-  await g.press('[data-a=reason][data-v=wrong]', 'why', 'start', 1.6);
-  await g.press('[data-a=send]', 'send', 'why', 1.6);
+  await g.press('[data-a=reason][data-v=wrong]', 'why', 'start', 1.2);
+  await g.press('[data-a=send]', 'send', 'why', 1.1);
   const gone = w.waitForEvent('close');
   await h1(w, 'The seller has'); g.on('sent');
   await wait(900);
