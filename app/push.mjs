@@ -56,7 +56,7 @@ export function seal(text, { p256dh, auth }) {
     size,
     Buffer.from([65]),
     from,
-    c.update(text),
+    c.update(text, 'utf8'),
     c.update(Buffer.from([2])),
     c.final(),
     c.getAuthTag(),
