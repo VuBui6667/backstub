@@ -62,7 +62,15 @@ async function film(p, name, ev = {}) {
     },
     cut() {
       if (!ev.end) on('end');
-      const t0 = ev.start, fr = frames.filter((x, i) => !frames[i + 1] || frames[i + 1].t > t0);
+      const t0 = ev.start;
+      let fr = frames.filter((x, i) => !frames[i + 1] || frames[i + 1].t > t0);
+      // While a new window opens, the browser dims the page behind a "Paused in debugger" note: leave those frames out.
+      const light = dir => execFileSync('ffmpeg', ['-loglevel', 'error', '-start_number', '0', '-i', `${dir}/%05d.jpg`, '-vf', 'scale=160:-1,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-', '-f', 'null', '-'], { maxBuffer: 1e8 }).toString().match(/(?<=YAVG=)[\d.]+/g).map(Number);
+      if (name === 'app') {
+        const y = light(dir), top = Math.max(...y), dim = new Set(frames.filter((x, i) => y[i] < top * 0.8).map(x => x.f));
+        console.log(name, 'dimmed', dim.size);
+        fr = fr.filter(x => !dim.has(x.f));
+      }
       const list = fr.map((x, i) => `file '${x.f}'\nduration ${Math.max(0.001, (fr[i + 1]?.t ?? ev.end) - Math.max(x.t, t0)).toFixed(4)}\n`).join('') + `file '${fr.at(-1).f}'\n`;
       fs.writeFileSync(`${dir}/list.txt`, list);
       fs.mkdirSync(R + 'public/rec', { recursive: true });
