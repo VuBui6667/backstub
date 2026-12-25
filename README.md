@@ -1,29 +1,41 @@
-<img src="logo.svg" alt="Backstub" width="220">
+<a href="https://vubui6667.github.io/backstub/"><img src="docs/video.jpg" alt="Backstub: crypto refunds that reach the buyer. Watch the demo, 1 minute 52 seconds." width="100%"></a>
 
 # Backstub
 
-**Crypto refunds that reach the buyer.**
+**When a buyer pays with stablecoins from an exchange account, a refund sent back to that address
+can get lost. Backstub lets the shop refund a stub instead, and only the buyer's passkey decides where the money goes.**
+
+[**Try it live**](https://backstub.pages.dev) · [Watch the video](https://vubui6667.github.io/backstub/) · [See the contract on Stellar](https://stellar.expert/explorer/testnet/contract/CBDP34FGDFJIB3DTXDX4U5F47REWHRDQO744TRULZO42S5KRVBUES4U4) · [See a refund with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828)
+
+[![Tests](https://github.com/VuBui6667/backstub/actions/workflows/test.yml/badge.svg)](https://github.com/VuBui6667/backstub/actions/workflows/test.yml)
+
+> Backstub runs on Stellar's test network, where the money isn't real. It has not been audited.
+
+Built for Stellar Hacks: Full Orbit.
+
+## Why refunds get lost
 
 About [70% of stablecoin checkout payments](https://www.prnewswire.com/news-releases/stablecoin-fees-could-add-10-to-a-20-purchase-research-finds-ahead-of-black-friday-302951697.html)
-to Orbital's merchants came straight from exchange accounts in August to October 2026. Such a payment
-comes from a wallet the exchange shares between thousands of customers, so a refund
-sent back to it can get lost. Stripe's docs warn about it: ["If your customer paid from
-an exchange or omnibus wallet, they might not be able to recover refunded
-funds."](https://docs.stripe.com/payments/deposit-mode-stablecoin-payments)
-That page is about Base, Tempo and Solana. Exchanges on Stellar share wallets the same way.
+to Orbital's merchants came straight from exchange accounts in August to October 2026. Such a
+payment comes from a wallet the exchange shares between thousands of customers, so nothing says
+whose refund it is. Stripe's docs warn shops about it:
 
-Payment services such as BitPay ask the buyer for an address by email when a refund comes up,
-some with a login on top. The buyer then has to trust that nobody else is in that account, and
-that nobody at the shop or the service changes the address. A stub has no address to change:
-only the buyer's own device can pick one, and the contract checks it.
+> "If your customer paid from an exchange or omnibus wallet, they might not be able to recover refunded funds."
+> [Stripe](https://docs.stripe.com/payments/deposit-mode-stablecoin-payments), about Base, Tempo and Solana. Exchanges on Stellar share wallets the same way.
 
-With Backstub, the shop refunds a **stub** instead of an address. The buyer saves the
-stub at checkout with a fingerprint, face or device PIN. They need no wallet. When a
-refund arrives, they choose where it goes and approve it on their device.
+Payment services such as BitPay ask the buyer for an address by email, some with a login on top.
+The buyer then has to trust that nobody else is in that account, and that nobody at the shop or
+the service changes the address. A stub has no address to change.
 
-**[Try it](https://backstub.pages.dev)** · **[Demo video (1:52)](https://vubui6667.github.io/backstub/demo.mp4)**
+## How it works
 
-It runs on Stellar's test network. The money isn't real.
+| 1. The buyer saves a stub at checkout | 2. The shop refunds the stub |
+|---|---|
+| <img src="docs/1-save.jpg" alt="The page asks for a face, fingerprint or device PIN to save the stub"> | <img src="docs/2-refund.jpg" alt="The shop types an amount and refunds the stub, with no address field"> |
+| A fingerprint, face or device PIN. No wallet, and no crypto for fees. | Nobody asks for an address, so there is none to get wrong. |
+| **3. Nobody else can take it** | **4. The buyer collects** |
+| <img src="docs/3-attack.jpg" alt="Three attacks, each refused by the contract"> | <img src="docs/4-collect.jpg" alt="The refund has arrived, with its deposit memo"> |
+| Try it yourself in the demo. The contract refuses all three attacks. | To an exchange account with its deposit memo, or to their own wallet. |
 
 ## The rules
 
@@ -73,7 +85,19 @@ The contract can also pay a muxed `M…` address directly, in one step. That is 
 own recommendation for contract accounts, but the exchange has to support it.
 [`proof/`](proof) runs both routes on testnet and prints what the receiving side sees.
 
-## Try it
+## Use it from a shop
+
+The shop makes two contract calls. [`app/shop.mjs`](app/shop.mjs) shows both.
+
+| When | Call |
+|---|---|
+| Checkout | `open(shop, order_hash, amount, buyer_key)` returns the stub ID |
+| Refund | `refund(stub_id, amount, refunded_before)`, as often as needed up to the order amount |
+
+`refunded_before` is what the shop has refunded on this stub so far. If an answer gets lost, send
+the same call again: the contract refuses a refund that already went through.
+
+## Run it yourself
 
 You need Node 22.
 
@@ -97,7 +121,8 @@ npm start
 `npm run setup` writes the test accounts' secret keys to `app/.accounts.json`, which git
 ignores.
 
-### Put it online
+<details>
+<summary><b>Put it online</b></summary>
 
 It runs on Cloudflare's free plan. The page is a Pages site. The shop is a Worker with one
 Durable Object, so its transactions wait in one line. For a copy of your own, change the
@@ -114,17 +139,7 @@ npm run launch
 it, stores the seed as a secret on Cloudflare and puts both parts online. After that,
 `npm run deploy` is enough for a change.
 
-## Use it from a shop
-
-The shop makes two contract calls. [`app/shop.mjs`](app/shop.mjs) shows both.
-
-| When | Call |
-|---|---|
-| Checkout | `open(shop, order_hash, amount, buyer_key)` returns the stub ID |
-| Refund | `refund(stub_id, amount, refunded_before)`, as often as needed up to the order amount |
-
-`refunded_before` is what the shop has refunded on this stub so far. If an answer gets lost, send
-the same call again: the contract refuses a refund that already went through.
+</details>
 
 ## Tests
 
@@ -172,8 +187,10 @@ transfer, a refund made on another computer, two stubs in two tabs, and a lost f
 | `app/` | The demo: page, buyer's browser code, shop server |
 | `proof/` | The test of the two routes to an exchange |
 | `video/` | The source of the demo video |
+| `docs/` | The pictures on this page |
 
-## The demo video
+<details>
+<summary><b>Make the demo video again</b></summary>
 
 It is recorded on the live site, with real testnet transactions. `video/scenes.json` holds the
 narration. You need ffmpeg, Python and Playwright.
@@ -185,6 +202,8 @@ npm run voice     # the narration, with a Microsoft Edge voice
 npm run record    # clicks through https://backstub.pages.dev and records it
 npm run render    # out/backstub-demo-1080p.mp4
 ```
+
+</details>
 
 ## License
 

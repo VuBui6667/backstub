@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Backstub cover</title>
+<!-- The source of cover.jpg, video.jpg, social.jpg and logo.png: node docs/cover.mjs -->
+<style>
+@font-face{font-family:Geist;src:url(../video/public/fonts/geist-latin-wght-normal.woff2);font-weight:100 900}
+@font-face{font-family:"Geist Mono";src:url(../video/public/fonts/geist-mono-latin-wght-normal.woff2);font-weight:100 900}
+*{box-sizing:border-box;margin:0}body{width:1920px;height:1080px;overflow:hidden;background:#2138e6;color:#fff;font-family:Geist;position:relative}
+.logo{position:absolute;left:86px;top:92px;width:330px}
+h1{position:absolute;left:112px;top:346px;font-size:146px;line-height:1;letter-spacing:-7.500px;font-weight:620}
+p{position:absolute;left:118px;top:872px;font-size:41px;line-height:1.3;letter-spacing:-1px;font-weight:450;color:#dfe3ff}
+.r{position:absolute;left:1190px;width:610px;font-family:"Geist Mono";color:#121211;filter:drop-shadow(0 40px 46px rgba(8,14,80,.42))}
+.a{top:-54px;transform:rotate(5deg)}.b{top:706px;left:1120px;transform:rotate(-7deg)}
+.in{background:#fff;padding:44px}.row{display:flex;justify-content:space-between;align-items:center;font-size:29px}
+.z{display:block;width:610px;height:20px}
+.r img{display:block;width:522px;height:340px;object-fit:cover;margin:28px 0}
+.d{border-top:3px dashed #b9b5ad;margin:26px 0}
+.n{font-size:88px;font-weight:700;letter-spacing:-6px;line-height:1}
+.play{display:none;position:absolute;left:112px;top:866px;height:108px;padding:0 46px 0 38px;border-radius:56px;background:#fff;color:#2138e6;font-size:42px;font-weight:600;letter-spacing:-1px;align-items:center;gap:22px}
+.video p{display:none}.video .play{display:flex}
+</style><body>
+<img class="logo" src="../logo.svg"><h1>Crypto refunds<br>that reach<br>the buyer</h1>
+<p>Paid from an exchange? Only the buyer’s<br>passkey decides where the refund goes.</p>
+<div class="play"><svg width="36" height="42" viewBox="0 0 36 42"><path d="M4 3.500v35a2 2 0 0 0 3 1.700l28-17.500a2 2 0 0 0 0-3.400L7 1.800a2 2 0 0 0-3 1.700z" fill="#2138e6"/></svg>Watch the demo, 1:52</div>
+<div class="r a"><div class="in" style="padding-top:110px"><div class="row" style="font-weight:700"><span>Lumen Goods</span><span>Order 1042</span></div><img src="../video/public/lamp.svg"><div class="row"><span>Dome table lamp</span><span>120.00</span></div><div class="d"></div><div class="row"><span>Paid from an exchange</span></div></div><svg class="z" viewBox="0 0 610 20" preserveAspectRatio="none"><path fill="#fff" id="z1"/></svg></div>
+<div class="r b"><svg class="z" viewBox="0 0 610 20" preserveAspectRatio="none" style="margin-bottom:-1px"><path fill="#fff" id="z2"/></svg><div class="in" style="padding-top:24px"><div class="row"><span style="font-weight:700">Refund stub</span>
+<svg width="92" height="92" viewBox="0 0 24 24" fill="none" stroke="#2138e6" stroke-width="1.500" stroke-linecap="round"><path d="M5.500 18.500c1-2 1.500-4 1.500-6.500a5 5 0 0 1 10 0c0 1.500-.1 3-.4 4.500M12 12c0 3.500-.8 6.500-2.500 9M15.800 19.500c-.3.900-.6 1.700-1 2.500M9.500 12a2.500 2.500 0 0 1 5 0c0 2.500-.3 4.700-1 7M3.500 14.500c.3-.8.500-1.700.5-2.500a8 8 0 0 1 12-6.900M18.900 8c.7 1.200 1.100 2.600 1.100 4 0 1.300-.1 2.500-.2 3.700"/></svg></div><div class="row" style="align-items:end;margin-top:26px"><span>USDC</span><span class="n">120.00</span></div></div></div>
+<script>const n=20,w=610/n;let a='M0 0H610',b='M610 20H0';for(let i=n;i>0;i--)a+=`L${(i-.5)*w} 19L${(i-1)*w} 0`;for(let i=0;i<n;i++)b+=`L${(i+.5)*w} 19L${(i+1)*w} 0`;b='M0 20V0'+Array.from({length:n},(_,i)=>`L${(i+.5)*w} 19L${(i+1)*w} 0`).join('')+'V20z';z1.setAttribute('d',a);z2.setAttribute('d',b)</script>
