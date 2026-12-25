@@ -1,4 +1,4 @@
-<a href="https://vubui6667.github.io/backstub/"><img src="docs/video.jpg" alt="Backstub: crypto refunds that reach the buyer. Watch the demo, 1 minute 52 seconds." width="100%"></a>
+<a href="https://vubui6667.github.io/backstub/"><img src="docs/video.jpg" alt="Backstub: crypto refunds that reach the buyer. Watch the demo, 1 minute 58 seconds." width="100%"></a>
 
 # Backstub
 
