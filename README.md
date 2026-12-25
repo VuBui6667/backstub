@@ -175,8 +175,8 @@ cd app && npm run test:browser  # whole journeys in Chromium, on testnet
 The browser tests need Playwright, once: `npm install --no-save playwright && npx playwright install chromium`.
 They cover the normal path, a connection lost while the money is moving, a buyer who gives up half
 way, a stranger who tries to jam the transfer, a refund made on another computer, two stubs in two
-tabs, refunds that arrive while the buyer is collecting, two devices collecting at once, and a lost
-first device. GitHub runs all of them on every push.
+tabs, refunds that arrive while the buyer is collecting, two devices collecting at once, notifications, and
+a lost first device. The server tests send a notification through Mozilla's real push service. GitHub runs all of them on every push.
 
 ## Limits
 
@@ -199,7 +199,9 @@ first device. GitHub runs all of them on every push.
   ([SEP-29](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0029.md)).
 - **Memos are sent as text.** An exchange that only accepts number or hash memos may not credit them.
 - **The demo has no button for the 90-day return.** `reclaim` is in the contract and its tests only.
-- **Nothing tells the buyer a refund has come in.** They see it when they open their stub.
+- **Notifications are optional, and don't work everywhere.** The buyer can ask their device for one
+  when a refund comes in. An iPhone only allows that for a page on its home screen. Without one, they
+  see the refund when they open their stub.
 - **The contract takes the shop's word for the payment.** The demo shop checks it on Stellar
   first, but the contract itself can't.
 - **It can't** force a shop to refund, settle a dispute, stop staff moving the shop's other

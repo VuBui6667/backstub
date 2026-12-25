@@ -3,12 +3,13 @@
 // server.mjs runs it on a computer, worker/ on Cloudflare.
 import crypto from 'node:crypto';
 import * as S from '@stellar/stellar-sdk';
+import { pushKey, ring, subscription } from './push.mjs';
 import place from './contract.json' with { type: 'json' };
 
 const CONTRACT = place.contract;
-let shop, relay, exchange, wallet, lanes, hopLanes, secret;
-/** Takes one random seed, or the accounts that setup.mjs made. */
-export function openShop({ seed, accounts }) {
+let shop, relay, exchange, wallet, lanes, hopLanes, secret, bell, book;
+/** Takes one random seed, or the accounts that setup.mjs made. `store` keeps who wants to hear about refunds. */
+export function openShop({ seed, accounts, store }) {
   if (!accounts && !(seed?.length >= 32)) throw new Error('BACKSTUB_SEED needs at least 32 random characters.');
   const derive = (from, k) =>
     S.Keypair.fromRawEd25519Seed(
@@ -21,6 +22,9 @@ export function openShop({ seed, accounts }) {
     accounts ? S.Keypair.fromSecret(accounts[k]) : derive(seed, k),
   );
   secret = seed ?? accounts.shop;
+  bell = pushKey(secret);
+  const m = new Map();
+  book = store ?? { get: async k => m.get(k), put: async (k, v) => void m.set(k, v) };
   // An account can only have one transaction on its way. With several accounts
   // to send from, people using the shop at the same time don't wait for each other.
   const many = kind => [1, 2, 3, 4].map(n => derive(seed ?? accounts.relay, kind + n));
@@ -230,6 +234,32 @@ async function stub(id) {
   return s;
 }
 
+/** Nobody waits for this, and a refund never fails because of it. */
+async function tell(id, n) {
+  try {
+    const all = (await book.get('watch:' + id)) ?? [];
+    const amount = (Number(n) / 1e7).toFixed(2);
+    const there = await Promise.all(
+      all.map(d =>
+        ring(d, { id, amount }, bell, 'https://backstub.pages.dev').catch(e => {
+          console.error(e.message);
+          return true;
+        }),
+      ),
+    );
+    if (there.includes(false))
+      await inLine('watch' + id, async () => {
+        const gone = all.filter((_, i) => !there[i]).map(d => d.endpoint);
+        await book.put(
+          'watch:' + id,
+          ((await book.get('watch:' + id)) ?? []).filter(d => !gone.includes(d.endpoint)),
+        );
+      });
+  } catch (e) {
+    console.error('tell', e.message);
+  }
+}
+
 // ---- test money goes round in a circle ----
 const usdcOf = async k =>
   Number(
@@ -353,7 +383,7 @@ async function forge(challenge) {
 
 const api = {
   async config() {
-    return { relay: relay.publicKey(), exchange: exchange.publicKey(), wallet: wallet.publicKey() };
+    return { relay: relay.publicKey(), exchange: exchange.publicKey(), wallet: wallet.publicKey(), push: bell.public };
   },
   // The test exchange pays for the order from the wallet all its customers share. The
   // buyer's browser makes up `order` and tells only the shop, which turns it into the
@@ -416,11 +446,28 @@ const api = {
       if (await paid()) return { hash: null, already: true };
       if (n <= PAID) await stock(shop, Number(n) / 1e7);
       try {
-        return { hash: (await invoke(contract.call('refund', bytes(sid), i128(n), i128(before)))).hash };
+        const { hash } = await invoke(contract.call('refund', bytes(sid), i128(n), i128(before)));
+        tell(id, n);
+        return { hash };
       } catch (e) {
-        if (await paid().catch(() => false)) return { hash: null, already: true };
+        if (await paid().catch(() => false)) {
+          tell(id, n);
+          return { hash: null, already: true };
+        }
         throw e;
       }
+    });
+  },
+  /** Remembers a device that wants to hear when this stub is refunded. */
+  async watch({ id, ...device }) {
+    const d = subscription(device);
+    if (!d) throw new Say('This browser’s notifications aren’t supported.');
+    await stub(hex(id, 32));
+    return inLine('watch' + id, async () => {
+      const all = ((await book.get('watch:' + id)) ?? []).filter(x => x.endpoint !== d.endpoint);
+      if (all.length >= 5) throw new Say('Enough devices already get notifications for this stub.', 422);
+      await book.put('watch:' + id, [...all, d]);
+      return {};
     });
   },
   // The attacks run against the live contract. A refused call never becomes a

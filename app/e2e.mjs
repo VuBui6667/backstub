@@ -5,6 +5,7 @@
 //   node e2e.mjs dust      a stranger sends money to the one-time account to jam it
 //   node e2e.mjs apart     the shop refunds from its own computer; two stubs in two tabs
 //   node e2e.mjs late      more refunds come in while the buyer is collecting
+//   node e2e.mjs notify    a device asks to hear about refunds
 //   node e2e.mjs race      two devices collect the same refund
 //   node e2e.mjs spare      phone-sized; the first device is lost for good
 import { createRequire } from 'module';
@@ -16,7 +17,7 @@ const mode = process.argv[2] ?? 'exchange',
 const server = process.env.BACKSTUB_URL ? null : (await import('./server.mjs')).server;
 if (server) await new Promise(r => server.listen(0, r));
 const url = process.env.BACKSTUB_URL ?? `http://localhost:${server.address().port}/`;
-const b = await chromium.launch();
+const b = await chromium.launch(mode === 'notify' ? { channel: 'chromium' } : {});
 const bad = [],
   t0 = Date.now(),
   say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', mode, ...a);
@@ -24,7 +25,7 @@ const bad = [],
 async function person() {
   const ctx = await b.newContext({
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 },
-    permissions: ['clipboard-read', 'clipboard-write'],
+    permissions: ['clipboard-read', 'clipboard-write', ...(mode === 'notify' ? ['notifications'] : [])],
   });
   const p = await ctx.newPage(),
     cdp = await ctx.newCDPSession(p);
@@ -169,6 +170,42 @@ try {
     await tap('[data-to=ex]');
     await me.collect();
     await h1('has her money');
+    say('OK');
+    await b.close();
+    server?.close();
+    server?.closeAllConnections();
+    process.exit(bad.length ? 1 : 0);
+  }
+  if (mode === 'notify') {
+    // A test browser has no push service, so its answer is made up here. api.test.mjs uses a real one.
+    await p.evaluate(() => {
+      const b = n => btoa(String.fromCharCode(...new Uint8Array(n))).replaceAll('=', '');
+      PushManager.prototype.subscribe = async () => ({
+        toJSON: () => ({
+          endpoint: 'https://fcm.googleapis.com/fcm/send/nobody',
+          keys: { p256dh: b(65), auth: b(16) },
+        }),
+      });
+    });
+    await tap('[data-a=bell]');
+    await p.locator('.spare', { hasText: 'gets a notification' }).waitFor({ timeout: 30000 });
+    await me.shot('bell');
+    const id = new URL(p.url()).searchParams.get('stub');
+    const seen = await me.ctx.serviceWorkers()[0].evaluate(
+      async data => {
+        let shown;
+        const e = Object.assign(new PushEvent('push', { data: JSON.stringify(data) }), { waitUntil: x => (shown = x) });
+        self.dispatchEvent(e);
+        await shown;
+        const [x] = await self.registration.getNotifications();
+        return [x?.title, x?.body, x?.data].join(' | ');
+      },
+      { id, amount: '60.00' },
+    );
+    say(seen);
+    if (!seen.includes('60.00 USDC') || !seen.includes(id)) throw new Error('the notification is missing or wrong');
+    await p.reload();
+    await p.locator('.spare', { hasText: 'gets a notification' }).waitFor({ timeout: 30000 });
     say('OK');
     await b.close();
     server?.close();

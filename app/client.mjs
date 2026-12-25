@@ -339,6 +339,19 @@ const live = {
   /** `had` is what the stub held before, so asking twice can't pay twice. */
   refund: (cents, had) =>
     post('refund', { id: cur, amount: String(BigInt(cents) * 100000n), had: String(BigInt(had) * 100000n) }),
+  /** Asks this browser to show a notification when the stub gets a refund. */
+  async bell() {
+    const { push } = await config();
+    if ((await Notification.requestPermission()) !== 'granted')
+      throw new Error('Notifications are off for this site. You can turn them on in your browser’s settings.');
+    await navigator.serviceWorker.register('sw.js');
+    const { pushManager } = await navigator.serviceWorker.ready;
+    const s = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: push }).catch(() => {
+      throw new Error('This browser couldn’t turn on notifications. The page still shows the refund when you open it.');
+    });
+    const { endpoint, keys } = s.toJSON();
+    await post('watch', { id: cur, endpoint, ...keys });
+  },
   attack: kind => post('attack', { id: cur, kind }),
 
   /** Checks the destination before anyone is asked to approve anything, and says what is on the stub now. */

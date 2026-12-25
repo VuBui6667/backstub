@@ -1,6 +1,7 @@
 // The site. Everything under /api goes to the shop, a Worker without an address of its own.
 import page from '../dist/index.html';
 import live from '../dist/live.js';
+import sw from '../dist/sw.js';
 
 const safe = {
   'x-content-type-options': 'nosniff',
@@ -27,6 +28,10 @@ export default {
         },
       });
     }
+    if (path === '/sw.js')
+      return new Response(sw, {
+        headers: { ...safe, 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' },
+      });
     return new Response('There is nothing here.', { status: 404, headers: safe });
   },
 };

@@ -54,6 +54,62 @@ test('nonsense is turned away', async () => {
   for (const n of ['constructor', 'toString', 'nope']) assert.equal((await post(n)).status, 404);
   assert.equal((await fetch(url.replace('/api/', '/.accounts.json'))).status, 404);
 });
+test('only a browser’s own push service can be asked to notify', async () => {
+  const p256dh = Buffer.from(key(), 'hex').toString('base64url'),
+    auth = crypto.randomBytes(16).toString('base64url');
+  for (const endpoint of [
+    'http://fcm.googleapis.com/x',
+    'https://localhost/x',
+    'https://fcm.googleapis.com.evil.example/x',
+    'https://fcm.googleapis.com@evil.example/x',
+    'https://169.254.169.254/latest',
+    undefined,
+  ])
+    assert.equal((await post('watch', { id, endpoint, p256dh, auth })).status, 400, endpoint);
+  const endpoint = 'https://fcm.googleapis.com/fcm/send/nobody';
+  assert.equal((await post('watch', { id, endpoint, p256dh: 'AAAA', auth })).status, 400);
+  assert.equal((await post('watch', { id: 'ab'.repeat(32), endpoint, p256dh, auth })).status, 422);
+});
+test('a refund notifies the buyer’s device, through Mozilla’s real push service', { timeout: 60000 }, async () => {
+  const mine = (await post('open', { key: key(), ...(await pay()) })).id;
+  // This is what Firefox does when a page asks for notifications.
+  const me = crypto.createECDH('prime256v1'),
+    p256dh = me.generateKeys('base64url'),
+    auth = crypto.randomBytes(16);
+  const ws = new WebSocket('wss://push.services.mozilla.com/');
+  const got = kind =>
+    new Promise((ok, no) => {
+      ws.addEventListener('error', () => no(new Error('no push service')), { once: true });
+      ws.addEventListener('message', e => JSON.parse(e.data).messageType === kind && ok(JSON.parse(e.data)));
+    });
+  await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = () => no(new Error('no push service')))));
+  const hello = got('hello');
+  ws.send(JSON.stringify({ messageType: 'hello', use_webpush: true }));
+  await hello;
+  const registered = got('register');
+  ws.send(JSON.stringify({ messageType: 'register', channelID: crypto.randomUUID(), key: conf.push }));
+  const { pushEndpoint: endpoint } = await registered;
+  const notified = got('notification');
+  assert.equal((await post('watch', { id: mine, endpoint, p256dh, auth: auth.toString('base64url') })).status, 200);
+  assert.ok((await post('refund', { id: mine, amount: '600000000', had: '0' })).hash);
+  // Unpack it as RFC 8291 says a browser should.
+  const d = Buffer.from((await notified).data, 'base64url'),
+    from = d.subarray(21, 86);
+  const hkdf = (k, salt, info, n) => Buffer.from(crypto.hkdfSync('sha256', k, salt, info, n));
+  const info = Buffer.concat([Buffer.from('WebPush: info\0'), me.getPublicKey(), from]);
+  const ikm = hkdf(me.computeSecret(from), auth, info, 32),
+    salt = d.subarray(0, 16);
+  const c = crypto.createDecipheriv(
+    'aes-128-gcm',
+    hkdf(ikm, salt, 'Content-Encoding: aes128gcm\0', 16),
+    hkdf(ikm, salt, 'Content-Encoding: nonce\0', 12),
+  );
+  c.setAuthTag(d.subarray(-16));
+  const text = Buffer.concat([c.update(d.subarray(86, -16)), c.final()]);
+  assert.equal(text.at(-1), 2);
+  assert.deepEqual(JSON.parse(text.subarray(0, -1)), { id: mine, amount: '60.00' });
+  ws.close();
+});
 test('a stub that doesn’t exist can’t be refunded', async () =>
   assert.equal((await post('refund', { id: 'ab'.repeat(32), amount: '1', had: '0' })).status, 422));
 test('the contract, not the server, caps the refund', async () => {

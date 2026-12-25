@@ -6,7 +6,7 @@ import { answer, openShop } from '../shop.mjs';
 export class Shop extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    openShop({ seed: env.BACKSTUB_SEED });
+    openShop({ seed: env.BACKSTUB_SEED, store: ctx.storage });
   }
   fetch(q) {
     return answer(q, q.headers.get('cf-connecting-ip') ?? '');

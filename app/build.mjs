@@ -7,6 +7,7 @@ for (const d of ['dist', 'pages/site']) {
   fs.mkdirSync(d);
 }
 await build({ entryPoints: ['client.mjs'], bundle: true, minify: true, format: 'esm', outfile: 'dist/live.js' });
+fs.copyFileSync('sw.js', 'dist/sw.js');
 const v = crypto.createHash('sha256').update(fs.readFileSync('dist/live.js')).digest('hex').slice(0, 16);
 const page = fs.readFileSync('index.html', 'utf8');
 const live = page.replace(
@@ -28,7 +29,7 @@ await build({
     {
       name: 'text',
       setup(b) {
-        b.onLoad({ filter: /dist\/live\.js$/ }, a => ({ contents: fs.readFileSync(a.path), loader: 'text' }));
+        b.onLoad({ filter: /dist\/(live|sw)\.js$/ }, a => ({ contents: fs.readFileSync(a.path), loader: 'text' }));
       },
     },
   ],

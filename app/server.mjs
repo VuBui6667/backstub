@@ -17,7 +17,11 @@ openShop(
       : { seed: fs.readFileSync(mine, 'utf8').trim() },
 );
 
-const files = { '/': ['index.html', 'text/html; charset=utf-8'], '/live.js': ['live.js', 'text/javascript'] };
+const files = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/live.js': ['live.js', 'text/javascript'],
+  '/sw.js': ['sw.js', 'text/javascript'],
+};
 export const server = http.createServer(async (q, r) => {
   const url = new URL(q.url, 'http://localhost'),
     file = q.method === 'GET' && Object.hasOwn(files, url.pathname) && files[url.pathname];
