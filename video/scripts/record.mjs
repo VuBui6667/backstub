@@ -98,23 +98,23 @@ async function home() {
 
 // ---- an app on another website ----
 async function app() {
-  const c = await context(), p = await c.newPage(), li = n => p.locator('li').nth(n);
-  await p.goto(EXAMPLE);
-  await p.locator('.go').click();
-  await li(0).locator('.ok').waitFor({ timeout: 90000 });
+  const c = await context(), p = await c.newPage(), done = n => p.locator('.ok').nth(n).waitFor({ timeout: 90000 });
+  await p.goto(EXAMPLE, { waitUntil: 'networkidle' });
+  await p.mouse.move(700, 600);
+  await wait(500);
+  const f = await film(p, 'app');
+  await f.press('.go', 'buy', 'start', 2.5);
+  await done(0); f.on('paid');
+  await f.press('#flip', 'code', 'paid', 0.8);
   let [w] = await Promise.all([p.waitForEvent('popup'), p.locator('.go').click()]);
   const keysOf = await device(w), closed = w.waitForEvent('close');
   await w.locator('[data-a=save]').click();
   await h1(w, 'Your stub is saved');
   const keys = await keysOf();
   await closed;
-  await li(1).locator('.ok').waitFor({ timeout: 90000 });
-  await li(2).evaluate(e => scrollTo(0, e.getBoundingClientRect().top + scrollY - (innerHeight - e.offsetHeight) / 2));
-  await p.mouse.move(700, 700);
-  await wait(800);
-  const f = await film(p, 'app');
+  await done(1); f.on('saved');
   const opened = p.waitForEvent('popup');
-  await f.press('.go', 'ask', 'start', 5);
+  await f.press('.go', 'ask', 'saved', 3);
   w = await opened;
   await w.setViewportSize({ width: 440, height: 640 });
   await device(w, keys);
@@ -128,7 +128,7 @@ async function app() {
   await wait(900);
   const r = g.cut();
   await gone;
-  await li(2).locator('.ok').waitFor({ timeout: 90000 }); f.on('heard');
+  await done(2); f.on('heard');
   await wait(4000);
   return { window: r, app: f.cut() };
 }

@@ -44,7 +44,7 @@ const SALE: Record<string, { parts: Part[]; who: [number, 'seller' | 'buyer' | '
 };
 const LIVE: Record<string, { clip: string; parts: Part[]; looks: Look[] }> = {
   attack: { clip: 'home', parts: [{ from: H.nv - 3.5, at: -0.3 }], looks: [{ at: 0.9, s: 1.3, x: 430, y: 420 }, { at: 8.4, ...WIDE }] },
-  app: { clip: 'app', parts: [{ from: A.ask - 3.4, at: -0.3 }, { from: A.heard - 0.4, at: 7.4 }], looks: [{ at: 7.5, s: 1.25, x: 640, y: 360 }] },
+  app: { clip: 'app', parts: [{ from: A.buy - 1.6, at: -0.3 }, { from: A.ask - 1.7, at: 1.5 }, { from: A.heard - 0.4, at: 7.4 }], looks: [] },
 };
 // Nothing may be shown twice: every stretch starts after the one before it, across scenes too.
 const seen: Record<string, number> = {};
@@ -139,7 +139,7 @@ function Live({ id }: { id: string }) {
               <OffthreadVideo src={staticFile(`rec/${clip}.mp4`)} trimBefore={Math.round(p.from * FPS)} muted style={{ width: 1280, height: 720, display: 'block' }} />
             </Sequence>
           ))}
-          <Hand at={hand} />
+          {!(id === 'app' && t > 3.6 && t < 7.6) && <Hand at={hand} />}
         </div>
       </div>
       <div style={{ ...box(ST.x, 1034, ST.w), textAlign: 'right', fontSize: 22, color: '#c3caff' }}>{id === 'app' ? 'Recorded on Side B, a made-up record store on another website.' : 'Recorded on backstub.pages.dev.'} Waiting times are cut.</div>
