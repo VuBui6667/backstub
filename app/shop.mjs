@@ -865,13 +865,21 @@ async function finish({ pay, shut }) {
   };
   const r = pay ? await push(bump(pay)) : null;
   // Nobody waits for the closing. If it fails, the buyer's browser tries again on the next visit.
-  // Stellar's server may need a moment to notice the payment, hence the second try.
+  // Stellar's server may need a moment to notice the payment, or be busy, hence the later tries.
   const send = () =>
     rpc.sendTransaction(bump(shut)).then(
-      s => s.status !== 'ERROR',
-      () => false,
+      s => s.status,
+      () => 'no answer',
     );
-  const closing = send().then(ok => ok || sleep(3000).then(send));
+  const closing = (async () => {
+    let said;
+    for (const pause of [0, 3000, 5000, 8000]) {
+      await sleep(pause);
+      said = await send();
+      if (said === 'PENDING' || said === 'DUPLICATE') return;
+    }
+    console.error('closing', shut.source, said);
+  })();
   if (!pay) await closing;
   return { hash: r?.hash ?? null };
 }
