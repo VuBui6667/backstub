@@ -59,6 +59,9 @@ export const collectMessage = ({ to, amount, ...where }) =>
   message('backstub:collect:v1', where, big(amount, 16), enc.encode(to));
 /** What the buyer approves to add a spare device. */
 export const addKeyMessage = ({ key, ...where }) => message('backstub:add_key:v1', where, un(key));
+/** What the buyer approves to ask for a refund. An amount of 0 takes the request back. */
+export const askMessage = async ({ amount, reason = '', note = '', name = '', at, ...where }) =>
+  message('backstub:ask:v1', where, await sha(enc.encode(JSON.stringify([String(amount), reason, note, name, at]))));
 
 /**
  * Asks one of the buyer's passkeys to approve a message. `keys` are the stub's keys, as hex.

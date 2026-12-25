@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--head-->
+    <title><!--title--></title>
+    <style>
+      /*base*/
+      html {
+        scroll-padding-top: 76px;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
+      .top {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        height: 76px;
+        padding: 0 28px;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        background: var(--bg);
+      }
+      .top .logo {
+        justify-self: start;
+      }
+      .top .logo svg {
+        width: 70px;
+      }
+      .top nav {
+        display: flex;
+        gap: 4px;
+      }
+      .top nav a {
+        height: 46px;
+        padding: 0 15px;
+        border-radius: 23px;
+        display: flex;
+        align-items: center;
+        text-decoration: none;
+        font-weight: 500;
+      }
+      .top nav a[aria-current] {
+        background: var(--card);
+      }
+      .top nav a.only,
+      .top [data-a='menu'] {
+        display: none;
+      }
+      #cta {
+        justify-self: end;
+      }
+      #demo {
+        padding: 0 28px 28px;
+        display: grid;
+        grid-template-columns: 1.22fr 1fr;
+        min-height: max(620px, calc(100dvh - 76px));
+      }
+      #L {
+        background: var(--card);
+        border-radius: 28px 0 0 28px;
+        padding: 36px clamp(24px, 4vw, 51px);
+        display: flex;
+        flex-direction: column;
+      }
+      #R {
+        background: var(--act);
+        border-radius: 0 28px 28px 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 40px;
+        transition: background 0.4s;
+      }
+      .dark #R {
+        background: var(--ink);
+      }
+      #R .rc {
+        width: 100%;
+        max-width: 356px;
+      }
+      .pic {
+        margin: 10px 0;
+        height: 112px;
+      }
+      .pic svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .pic svg {
+        background: #dfcdb8;
+      }
+      .ev a {
+        text-decoration-color: #b9b3a7;
+      }
+      .who {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .who b {
+        font-weight: 600;
+        font-size: 16px;
+        flex: 1;
+      }
+      .who .sq {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: var(--tint);
+        color: var(--act);
+      }
+      .who .sq .i {
+        width: 20px;
+      }
+      .dark .who .sq,
+      .sq.k {
+        background: var(--ink);
+        color: #fff;
+      }
+      .pro {
+        display: flex;
+        gap: 5px;
+      }
+      .pro i {
+        width: 26px;
+        height: 5px;
+        border-radius: 3px;
+        background: var(--line);
+      }
+      .pro .y {
+        background: var(--act);
+      }
+      .mid3 {
+        margin: auto 0;
+        padding: 24px 0;
+        max-width: 560px;
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+      .hd {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .hd h1 {
+        font-size: clamp(40px, 4.2vw, 54px);
+      }
+      .hd .p {
+        font-size: 18px;
+      }
+      #L .acts {
+        max-width: 340px;
+      }
+      .askamt {
+        background: #fff;
+        border-radius: 20px;
+        padding: 18px 20px;
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+      }
+      .askamt input {
+        display: block;
+        width: 100%;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        font-weight: 600;
+        font-size: 46px;
+        line-height: 1.1;
+        letter-spacing: -0.05em;
+        font-variant-numeric: tabular-nums;
+        border-radius: 6px;
+      }
+      .atk li {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 17px 0;
+      }
+      .atk li + li {
+        border-top: 1px solid var(--line);
+      }
+      .atk b {
+        display: block;
+        font-weight: 600;
+        font-size: 17px;
+      }
+      .pick {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .pick button {
+        height: 54px;
+        border-radius: 16px;
+        border: 1px solid var(--line);
+        background: transparent;
+        font-weight: 600;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      .pick [aria-pressed='true'] {
+        border: 2px solid var(--act);
+        background: #fff;
+        color: var(--act);
+      }
+      .where {
+        display: grid;
+        gap: 14px;
+      }
+      .where.ex {
+        grid-template-columns: 1.8fr 1fr;
+      }
+      .mid3 .pick,
+      .mid3 .where {
+        margin-bottom: -10px;
+      }
+      #why,
+      #use,
+      #rules {
+        max-width: 1224px;
+        margin: 0 auto;
+        padding: 72px 28px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      section > h2 {
+        font-size: clamp(34px, 5vw, 58px);
+        max-width: 18ch;
+        margin-bottom: 14px;
+      }
+      .duo {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      .cd {
+        background: var(--card);
+        border-radius: 28px;
+        padding: 36px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .cd h3 {
+        font-size: 30px;
+        letter-spacing: -0.035em;
+        line-height: 1.1;
+      }
+      .cd .p {
+        font-size: 17px;
+      }
+      .blue {
+        background: var(--act);
+        color: #fff;
+      }
+      .blue .p {
+        color: #fff;
+      }
+      .pt {
+        margin-top: auto;
+        padding-top: 56px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .pt span {
+        background: var(--bg);
+        border-radius: 14px;
+        padding: 14px 16px;
+        font-weight: 600;
+        font-size: 16px;
+        line-height: 1.3;
+      }
+      .pt i {
+        flex: 1 1 14px;
+        max-width: 90px;
+        border-top: 2px solid #8d897f;
+      }
+      .pt .cut {
+        border-top: 2px dashed var(--bad);
+      }
+      .pt .lost {
+        background: #fbeae8;
+        color: var(--bad);
+      }
+      .blue .pt span {
+        background: #fff;
+        color: var(--ink);
+      }
+      .blue .pt i {
+        border-color: #fff;
+      }
+      .blue .pt .st {
+        border-radius: 0;
+        padding: 14px 22px 22px;
+        clip-path: polygon(
+          0 0,
+          100% 0,
+          100% 84%,
+          90% 100%,
+          80% 84%,
+          70% 100%,
+          60% 84%,
+          50% 100%,
+          40% 84%,
+          30% 100%,
+          20% 84%,
+          10% 100%,
+          0 84%
+        );
+      }
+      figure {
+        margin-top: 14px;
+        max-width: 760px;
+      }
+      blockquote {
+        font-size: 20px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        margin-bottom: 4px;
+      }
+      figcaption a,
+      footer a {
+        display: inline-block;
+        padding: 10px 0;
+      }
+      .pan {
+        border-radius: 32px;
+        overflow: hidden;
+        display: grid;
+      }
+      .pan h3 {
+        font-size: 36px;
+        letter-spacing: -0.035em;
+        line-height: 1.06;
+      }
+      .pan > div {
+        padding: 48px;
+      }
+      .pan .tx {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .pan .tx .p {
+        font-size: 17px;
+        max-width: 36ch;
+      }
+      .pan .row {
+        margin-top: auto;
+        padding-top: 28px;
+      }
+      .pan .b {
+        min-height: 50px;
+        border-radius: 12px;
+        font-size: 16px;
+        padding-inline: 20px;
+      }
+      .app {
+        background: var(--ink);
+        color: #fff;
+        grid-template-columns: 1fr 1.3fr;
+      }
+      .app .p {
+        color: #c9c4ba;
+      }
+      .app dl {
+        background: #1f1d1b;
+        padding: 44px 36px;
+        align-content: center;
+        display: grid;
+        gap: 26px 12px;
+        grid-template-columns: 78px 1fr;
+      }
+      .app dt {
+        color: #a7b0f5;
+        font-weight: 600;
+        line-height: 1.7;
+      }
+      .app pre {
+        font: 14px/1.7 var(--mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .dsk {
+        background: var(--card);
+        grid-template-columns: 1.3fr 1fr;
+      }
+      .dsk > .blue {
+        padding: 44px 44px 0;
+      }
+      .dsk ul {
+        background: var(--card);
+        color: var(--ink);
+        border-radius: 22px 22px 0 0;
+        padding: 20px 28px 14px;
+      }
+      .dsk li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 0;
+        font-size: 14px;
+        color: var(--mute);
+      }
+      .dsk li b {
+        display: block;
+        font-weight: 600;
+        font-size: 16px;
+        color: var(--ink);
+      }
+      .dsk li > :last-child {
+        text-align: right;
+      }
+      .dsk li:first-child {
+        font:
+          600 22px/1.2 Geist,
+          sans-serif;
+        letter-spacing: -0.03em;
+        color: var(--ink);
+        padding: 0 0 8px;
+      }
+      .dsk li > i {
+        width: 10px;
+        height: 10px;
+        margin: 0 5px;
+        border-radius: 50%;
+        border: 2px solid var(--mute);
+      }
+      .dsk .do > i {
+        background: var(--act);
+        border: 0;
+      }
+      .dsk .do .gr {
+        color: var(--act);
+        font-weight: 500;
+      }
+      .ru {
+        border-radius: 28px;
+        padding: 36px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 28px 40px;
+      }
+      .ru h3,
+      .cd.lo h3 {
+        font-size: 24px;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+        margin: 12px 0;
+      }
+      .ru .sq {
+        width: 52px;
+        height: 52px;
+        border-radius: 17px;
+        background: #fff;
+        color: var(--act);
+      }
+      .ru .p {
+        font-size: 16px;
+      }
+      .cd.lo {
+        padding: 18px 36px 30px;
+        gap: 0;
+      }
+      .cd.lo .p {
+        font-size: 15px;
+      }
+      .cd ul {
+        list-style: disc;
+        padding-left: 18px;
+      }
+      .cd li + li {
+        margin-top: 4px;
+      }
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 24px;
+        color: var(--mute);
+        padding-bottom: 28px;
+      }
+      footer span {
+        flex: 1 1 320px;
+      }
+      @media (max-width: 860px) {
+        .top {
+          padding: 0 18px 0 28px;
+          grid-template-columns: 1fr auto auto;
+          gap: 8px;
+          transition: background 0.3s;
+        }
+        .top .logo svg {
+          width: 62px;
+        }
+        .top [data-a='menu'] {
+          display: inline-flex;
+          background: rgb(255 255 255 / 0.18);
+          color: #fff;
+        }
+        html:not(.off) .top {
+          background: var(--act);
+          color: #fff;
+        }
+        html:not(.off) .dark .top {
+          background: var(--ink);
+        }
+        .off .top [data-a='menu'] {
+          background: var(--card);
+          color: var(--ink);
+        }
+        #cta {
+          grid-column: 2;
+          grid-row: 1;
+        }
+        body:not(.paid) #cta,
+        .off #cta {
+          display: none;
+        }
+        html:not(.off) #cta .b {
+          background: rgb(255 255 255 / 0.18);
+        }
+        .top nav {
+          display: none;
+          position: absolute;
+          top: 68px;
+          right: 18px;
+          width: 220px;
+          flex-direction: column;
+          background: var(--card);
+          color: var(--ink);
+          border-radius: 22px;
+          padding: 8px;
+          box-shadow: 0 20px 50px rgb(20 16 8 / 0.3);
+        }
+        .top nav.on {
+          display: flex;
+        }
+        .top nav a[aria-current] {
+          background: var(--soft);
+        }
+        .top nav a.only {
+          display: flex;
+          color: var(--act);
+        }
+        .top nav a:hover {
+          color: var(--act);
+        }
+        #demo {
+          display: flex;
+          flex-direction: column;
+          padding: 0;
+          background: var(--act);
+          transition: background 0.4s;
+        }
+        .dark #demo {
+          background: var(--ink);
+        }
+        #R {
+          order: -1;
+          flex: 1;
+          background: none !important;
+          padding: 16px 28px 34px;
+          border-radius: 0;
+        }
+        #L {
+          border-radius: 30px 30px 0 0;
+          padding: 22px 22px 26px;
+        }
+        .pro i {
+          width: 14px;
+        }
+        .mid3 {
+          max-width: none;
+          margin: 0;
+          padding: 16px 0 0;
+          gap: 20px;
+        }
+        .hd {
+          gap: 8px;
+        }
+        .hd h1 {
+          font-size: 34px;
+        }
+        .hd .p {
+          font-size: 16px;
+        }
+        #L .acts {
+          max-width: none;
+        }
+        .pic {
+          height: 150px;
+        }
+        .paid .pic,
+        .paid .item,
+        .n2 .ev:not(:last-of-type),
+        .n3 .ev,
+        .paid .item + hr {
+          display: none;
+        }
+        .n3 .rc hr + hr {
+          display: none;
+        }
+        .pick button span span {
+          display: none;
+        }
+        .where.ex {
+          grid-template-columns: 1fr;
+        }
+        .wide {
+          flex-direction: column;
+        }
+        #why,
+        #use,
+        #rules {
+          padding: 56px 18px 0;
+        }
+        .duo,
+        .ru,
+        .pan {
+          grid-template-columns: 1fr;
+        }
+        .cd,
+        .ru {
+          padding: 26px 22px;
+        }
+        .cd h3 {
+          font-size: 26px;
+        }
+        .pt {
+          padding-top: 30px;
+          gap: 6px;
+        }
+        .pt span {
+          padding: 12px 10px;
+          font-size: 14px;
+          text-align: center;
+        }
+        .blue .pt .st {
+          padding: 12px 12px 20px;
+        }
+        .pan > div {
+          padding: 32px 22px;
+        }
+        .pan h3 {
+          font-size: 30px;
+        }
+        .app dl {
+          padding: 28px 22px;
+          grid-template-columns: 1fr;
+          gap: 2px;
+        }
+        .app dt:not(:first-child) {
+          margin-top: 16px;
+        }
+        .dsk > .blue {
+          padding: 28px 22px 0;
+          order: 1;
+        }
+        .dsk ul {
+          padding-inline: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="page">
+      <header class="top">
+        <a class="logo" href="#demo" aria-label="Backstub"><!--logo--></a>
+        <nav aria-label="This page">
+          <a href="#demo" aria-current="true">Demo</a><a href="#why">Why</a><a href="#use">Use it</a
+          ><a href="#rules">Rules</a><a class="only" href="desk">Open Refund Desk</a>
+        </nav>
+        <div id="cta"><a class="b k t" href="desk">Open Refund Desk</a></div>
+        <button type="button" class="ib" data-a="menu" aria-label="Menu" aria-expanded="false">
+          <svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14" /></svg>
+        </button>
+      </header>
+      <main>
+        <section id="demo" aria-label="Demo">
+          <div id="L">
+            <div class="mid3">
+              <div class="hd">
+                <h1>Crypto refunds that reach the buyer</h1>
+                <p class="p">
+                  Pay from an exchange and a refund can get lost on its way back. Buy this lamp, return it, and see how
+                  a stub fixes that.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div id="R"></div>
+        </section>
+        <section id="why">
+          <h2>An exchange wallet has thousands of owners</h2>
+          <div class="duo">
+            <div class="cd">
+              <h3>Refund the address that paid</h3>
+              <p class="p">It belongs to the exchange, not the buyer. Nothing on the refund says whose it is.</p>
+              <div class="pt">
+                <span>Seller</span><i></i><span>Shared wallet</span><i class="cut"></i
+                ><span class="lost">Whose is it?</span>
+              </div>
+            </div>
+            <div class="cd blue">
+              <h3>Refund the stub</h3>
+              <p class="p">Only the buyer’s passkey opens it, so the money goes to the account they pick.</p>
+              <div class="pt">
+                <span>Seller</span><i></i><span class="st">Stub</span><i></i><span>Buyer’s own account</span>
+              </div>
+            </div>
+          </div>
+          <figure>
+            <blockquote>
+              “If your customer paid from an exchange or omnibus wallet, they might not be able to recover refunded
+              funds.”
+            </blockquote>
+            <figcaption>
+              <a href="https://docs.stripe.com/payments/deposit-mode-stablecoin-payments"
+                >Stripe’s documentation on stablecoin payments</a
+              >
+            </figcaption>
+          </figure>
+        </section>
+        <section id="use">
+          <h2>Put it to work today</h2>
+          <div class="pan app">
+            <div class="tx">
+              <h3>Add it to your app</h3>
+              <p class="p">
+                Backstub brings the passkey, the pages where buyers ask and collect, and the notifications.
+              </p>
+              <div class="row">
+                <a class="b" href="https://vubui6667.github.io/backstub/example/">Try the example app</a
+                ><a class="b d" href="https://github.com/VuBui6667/backstub/tree/main/app/sdk">Read the guide</a>
+              </div>
+            </div>
+            <dl>
+              <dt>Checkout</dt>
+              <dd><pre>const { key } = await saveStub({ name: 'Order 77' });</pre></dd>
+              <dt>Server</dt>
+              <dd><pre>const { stub } = await stubs.open({ order, paid, key });</pre></dd>
+              <dt>Requests</dt>
+              <dd><pre>const { requests } = await stubs.requests();</pre></dd>
+              <dt>Refund</dt>
+              <dd>
+                <pre>
+await stubs.refund({ stub, amount, refunded });
+await notifyBuyer(stub);</pre>
+              </dd>
+            </dl>
+          </div>
+          <div class="pan dsk">
+            <div class="blue">
+              <ul aria-label="Example orders">
+                <li>Orders</li>
+                <li class="do">
+                  <i></i><span class="gr"><b>Order 1045</b>Buyer saved it. Open the stub.</span
+                  ><span><b>48.00</b>Today</span>
+                </li>
+                <li>
+                  <i></i><span class="gr"><b>Order 1044</b>Link sent, not saved yet</span><span><b>35.00</b>Today</span>
+                </li>
+                <li>
+                  <i></i><span class="gr"><b>Order 1042</b>60.00 waiting for the buyer</span
+                  ><span><b>120.00</b>Today</span>
+                </li>
+                <li class="do">
+                  <i></i><span class="gr"><b>Order 1041</b>Buyer asked for a refund</span
+                  ><span><b>18.50</b>Yesterday</span>
+                </li>
+              </ul>
+            </div>
+            <div class="tx">
+              <h3>No app? Use Refund Desk</h3>
+              <p class="p">
+                Connect your wallet and send your buyer a link, before they pay or after. Requests for a refund arrive
+                here too, from your own app as well.
+              </p>
+              <div class="row"><a class="b" href="desk">Open Refund Desk</a></div>
+            </div>
+          </div>
+        </section>
+        <section id="rules">
+          <h2>Three rules nobody can switch off</h2>
+          <ol class="ru blue">
+            <li>
+              <span class="sq"
+                ><svg class="i" aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M6.500 10.500h11a1.500 1.500 0 0 1 1.500 1.500v6.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 18.500V12a1.500 1.500 0 0 1 1.500-1.500ZM8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"
+                  /></svg
+              ></span>
+              <h3>Only the buyer can collect</h3>
+              <p class="p">Their passkey approves the exact place and amount.</p>
+            </li>
+            <li>
+              <span class="sq"
+                ><svg class="i" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M5 10h9.500a4.500 4.500 0 0 1 0 9H10M9 6l-4 4 4 4" /></svg
+              ></span>
+              <h3>Never more than they paid</h3>
+              <p class="p">All refunds on an order stop at what it cost.</p>
+            </li>
+            <li>
+              <span class="sq"
+                ><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="m5.500 12.500 4.500 4.500 9-10" /></svg
+              ></span>
+              <h3>Each refund is collected once</h3>
+              <p class="p">Sending the same request again does nothing.</p>
+            </li>
+          </ol>
+          <div class="duo">
+            <div class="cd lo">
+              <h3>90 days to collect</h3>
+              <p class="p">
+                After that the seller can take the refund back. Without this, the money would be stuck for good when a
+                buyer loses every device. Each new refund starts the 90 days again.
+              </p>
+            </div>
+            <div class="cd lo">
+              <h3>What it doesn’t do</h3>
+              <ul class="p">
+                <li>Make a seller give a refund, or settle a dispute.</li>
+                <li>Stop staff moving the seller’s own money.</li>
+                <li>Recover money already sent to the wrong wallet.</li>
+              </ul>
+            </div>
+          </div>
+          <footer>
+            <span>Runs on Stellar’s test network, where the money isn’t real.</span
+            ><a href="https://github.com/VuBui6667/backstub">Source code</a
+            ><a href="https://stellar.expert/explorer/testnet/contract/CONTRACT_ID">Contract on Stellar</a>
+          </footer>
+        </section>
+      </main>
+    </div>
+    <div id="M"></div>
+    <script type="module" src="home.js"></script>
+  </body>
+</html>

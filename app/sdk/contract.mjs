@@ -1,6 +1,6 @@
 // The Backstub contract's calls. Bytes are hex strings, amounts are BigInts in
 // the token's smallest unit (for USDC on Stellar, 1 USDC is 10000000n).
-import { Address, Contract, nativeToScVal } from '@stellar/stellar-sdk';
+import { Address, Contract, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 
 const bytes = h =>
   nativeToScVal(
@@ -29,6 +29,15 @@ export function calls(id) {
     /** Takes a refund back that nobody collected for 90 days. */
     reclaim: ({ stub }) => call('reclaim', bytes(stub)),
     stub: ({ stub }) => call('stub', bytes(stub)),
+    /** Where a stub is in the ledger, for reading many at once. */
+    stubKey: stub =>
+      xdr.LedgerKey.contractData(
+        new xdr.LedgerKeyContractData({
+          contract: new Address(id).toScAddress(),
+          key: xdr.ScVal.scvVec([nativeToScVal('Stub', { type: 'symbol' }), bytes(stub)]),
+          durability: xdr.ContractDataDurability.persistent,
+        }),
+      ),
     stubId: ({ shop, order }) => call('stub_id', addr(shop), bytes(order)),
     collectMessage: ({ stub, to, amount }) => call('collect_challenge', bytes(stub), addr(to), i128(amount)),
     addKeyMessage: ({ stub, key }) => call('add_key_challenge', bytes(stub), bytes(key)),

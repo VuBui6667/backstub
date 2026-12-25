@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--head-->
+    <title><!--title--> · Backstub</title>
+    <style>
+      /*base*/
+      .bar {
+        height: 68px;
+        padding: 0 28px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .bar > b {
+        font-weight: 600;
+        font-size: 16px;
+        letter-spacing: -0.01em;
+      }
+      .bar .end {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+      }
+      .bar .end > a {
+        font-weight: 500;
+        text-decoration: none;
+        padding: 12px 0;
+      }
+      .tabs2 {
+        display: flex;
+        gap: 4px;
+        margin-left: 20px;
+      }
+      .tabs2 button {
+        border: 0;
+        background: transparent;
+        height: 44px;
+        padding: 0 16px;
+        border-radius: 22px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .tabs2 [aria-current] {
+        background: var(--card);
+        font-weight: 600;
+      }
+      .n {
+        min-width: 22px;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: 11px;
+        background: var(--act);
+        color: #fff;
+        font:
+          600 13px/22px Geist,
+          sans-serif;
+        letter-spacing: 0;
+        text-align: center;
+      }
+      .acc {
+        border: 0;
+        background: var(--card);
+        height: 44px;
+        border-radius: 22px;
+        padding: 0 14px 0 16px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font: 14px var(--mono);
+      }
+      .acc .i {
+        width: 16px;
+      }
+      .start,
+      .full {
+        margin: 0 28px 28px;
+        min-height: calc(100dvh - 96px);
+        border-radius: 28px;
+        background: var(--card);
+        overflow: hidden;
+      }
+      .start {
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+      }
+      .start > div {
+        padding: 56px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 24px;
+      }
+      .start h1 {
+        font-size: 56px;
+        max-width: 11ch;
+      }
+      .start .p:not(.sm) {
+        font-size: 18px;
+        max-width: 40ch;
+      }
+      .start .sm {
+        max-width: 46ch;
+      }
+      .start .acts {
+        max-width: 340px;
+        margin-top: 10px;
+      }
+      .start > .blue {
+        background: var(--act);
+        align-items: center;
+      }
+      .blue .rc {
+        width: 100%;
+        max-width: 360px;
+      }
+      .full {
+        padding: 40px 28px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 18px;
+      }
+      .full h1 {
+        font-size: 40px;
+      }
+      .full .p {
+        font-size: 18px;
+        max-width: 44ch;
+      }
+      .full .sq {
+        width: 72px;
+        height: 72px;
+        border-radius: 24px;
+        margin-bottom: 8px;
+      }
+      .full .sq .i {
+        width: 34px;
+        height: 34px;
+      }
+      .full .rc {
+        width: 240px;
+        margin-bottom: 16px;
+        text-align: left;
+        filter: drop-shadow(0 16px 24px rgb(40 34 20 / 0.16));
+      }
+      .two {
+        margin: 0 28px 28px;
+        min-height: calc(100dvh - 96px);
+        display: grid;
+        grid-template-columns: minmax(340px, 1fr) minmax(0, 1.65fr);
+        gap: 20px;
+      }
+      .side {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        padding-top: 12px;
+      }
+      .sh {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        padding: 0 4px 0 16px;
+      }
+      .sh h1 {
+        flex: 1;
+      }
+      .sh .b.t {
+        padding-left: 14px;
+      }
+      .find {
+        position: relative;
+        flex: 1;
+        margin-left: -12px;
+      }
+      .find > .i {
+        position: absolute;
+        left: 16px;
+        top: 12px;
+        color: var(--mute);
+      }
+      .find input {
+        width: 100%;
+        height: 44px;
+        border: 2px solid var(--act);
+        border-radius: 22px;
+        background: #fff;
+        padding: 0 48px 0 44px;
+        font-size: 16px;
+      }
+      .find .ib {
+        position: absolute;
+        right: 0;
+        top: 0;
+        background: none;
+      }
+      .box {
+        background: var(--card);
+        border-radius: 24px;
+        padding: 12px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .seg {
+        display: flex;
+        gap: 4px;
+        background: var(--bg);
+        border-radius: 12px;
+        padding: 4px;
+      }
+      .seg button {
+        flex: 1;
+        border: 0;
+        min-height: 40px;
+        border-radius: 9px;
+        font-weight: 500;
+        font-size: 14px;
+        background: transparent;
+        padding: 0 4px;
+      }
+      .seg button[aria-pressed='true'] {
+        background: #fff;
+      }
+      .dlg .seg {
+        border-radius: 14px;
+      }
+      .dlg .seg button {
+        min-height: 44px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .or {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .or button {
+        width: 100%;
+        border: 0;
+        text-align: left;
+        background: transparent;
+        border-radius: 16px;
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .or button:hover {
+        background: var(--soft);
+      }
+      .or button[aria-current='true'] {
+        background: #fff;
+        box-shadow:
+          0 1px 2px rgb(40 34 20 / 0.08),
+          0 8px 22px rgb(40 34 20 / 0.07);
+      }
+      .or b {
+        display: block;
+        font-weight: 600;
+        font-size: 16px;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .or .gr > span,
+      .or .r > span {
+        display: block;
+        font-size: 14px;
+        color: var(--mute);
+      }
+      .or .is-todo .gr > span {
+        color: var(--act);
+        font-weight: 500;
+      }
+      .or .r {
+        text-align: right;
+        font-size: 16px;
+        font-weight: 500;
+      }
+      .or .r > span {
+        font-weight: 400;
+      }
+      .mk {
+        width: 20px;
+        flex: none;
+        color: var(--mute);
+      }
+      .is-todo .mk::before {
+        content: '';
+        display: block;
+        width: 10px;
+        height: 10px;
+        margin: 0 5px;
+        border-radius: 50%;
+        background: var(--act);
+      }
+      .none {
+        padding: 24px 16px;
+      }
+      .det {
+        background: var(--card);
+        border-radius: 28px;
+      }
+      .det > div {
+        padding: 32px 36px 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 26px;
+      }
+      .det .dh {
+        min-height: 44px;
+      }
+      .det .dh h2 {
+        font-size: 22px;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+      }
+      .det .dh .bk {
+        display: none;
+      }
+      .det .big + .p {
+        font-size: 17px;
+        margin-top: 8px;
+      }
+      .pb {
+        height: 10px;
+        border-radius: 5px;
+        background: var(--bg);
+        overflow: hidden;
+      }
+      .pb div {
+        height: 10px;
+        background: var(--act);
+      }
+      .figs {
+        display: flex;
+        gap: 14px;
+        margin-top: 18px;
+      }
+      .figs div {
+        flex: 1;
+        color: var(--mute);
+        font-size: 14px;
+      }
+      .figs b {
+        display: block;
+        color: var(--ink);
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+      }
+      .det .nt {
+        max-width: 52ch;
+      }
+      .said {
+        background: var(--bg);
+        border-radius: 18px;
+        padding: 18px 20px;
+        max-width: 560px;
+        font-size: 16px;
+        overflow-wrap: anywhere;
+      }
+      .said + .said {
+        margin-top: -16px;
+      }
+      .said b {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .said .row {
+        margin-top: 16px;
+      }
+      .det .log {
+        border-top: 2px dashed var(--line);
+        padding-top: 26px;
+        gap: 16px;
+      }
+      .log li {
+        display: flex;
+        gap: 14px;
+      }
+      .log li::before {
+        content: '';
+        width: 10px;
+        height: 10px;
+        margin-top: 6px;
+        border-radius: 50%;
+        border: 2px solid #8d897f;
+        flex: none;
+      }
+      .log li:first-child::before {
+        background: var(--act);
+        border: 0;
+      }
+      .log li:not(:last-child) {
+        padding-bottom: 16px;
+        background: linear-gradient(var(--line) 0 0) 4px 20px / 2px calc(100% - 20px) no-repeat;
+      }
+      .log li > span:first-of-type {
+        flex: 1;
+      }
+      .log li > span:last-child {
+        color: var(--mute);
+        white-space: nowrap;
+      }
+      .pays {
+        margin: 0 -8px;
+      }
+      .pays .r {
+        font: 14px var(--mono);
+        color: var(--mute);
+      }
+      .pays button[aria-pressed='true'] {
+        background: var(--tint);
+      }
+      .ra {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        border: 2px solid var(--edge);
+        flex: none;
+      }
+      [aria-pressed='true'] > .ra {
+        border: 7px solid var(--act);
+      }
+      .sheet2 {
+        background: #fff;
+        border-radius: 20px;
+        padding: 28px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+        text-align: center;
+      }
+      .sheet2 svg.qr {
+        width: 200px;
+        height: 200px;
+      }
+      .sheet2 b {
+        font-weight: 600;
+        font-size: 17px;
+      }
+      .facts {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        font-size: 16px;
+      }
+      .facts .ln > :first-child {
+        color: var(--mute);
+      }
+      .half > * {
+        flex: 1;
+      }
+      .me li {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 15px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .me li:last-child {
+        border: 0;
+      }
+      .me b {
+        display: block;
+        font-weight: 600;
+        font-size: 16px;
+      }
+      .sw {
+        width: 48px;
+        height: 44px;
+        border: 0;
+        background: none;
+        padding: 0;
+        flex: none;
+      }
+      .sw::before {
+        content: '';
+        display: block;
+        height: 28px;
+        border-radius: 14px;
+        background: radial-gradient(circle at 14px 14px, #fff 11px, var(--edge) 11.5px);
+      }
+      .sw[aria-checked='true']::before {
+        background: radial-gradient(circle at 34px 14px, #fff 11px, var(--act) 11.5px);
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: 28px;
+        transform: translateX(-50%);
+        z-index: 30;
+        width: max-content;
+        max-width: calc(100vw - 32px);
+        background: var(--ink);
+        color: #fff;
+        border-radius: 18px;
+        padding: 8px 8px 8px 20px;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        font-size: 16px;
+        box-shadow: 0 20px 50px rgb(20 16 8 / 0.35);
+      }
+      .toast .ib {
+        background: #2c2a27;
+        color: #fff;
+      }
+      .ph {
+        display: none;
+      }
+      @media (max-width: 860px) {
+        .bar {
+          height: 64px;
+          padding: 0 18px;
+        }
+        .two,
+        .full,
+        .start {
+          margin-inline: 0;
+          margin-bottom: 0;
+        }
+        .bar .tabs2,
+        .acc span,
+        .acc .i:last-child {
+          display: none;
+        }
+        .acc {
+          width: 44px;
+          padding: 0;
+          justify-content: center;
+        }
+        .acc .ph {
+          display: block;
+          width: 20px;
+        }
+        .two {
+          display: block;
+          min-height: 0;
+        }
+        .side {
+          padding: 0;
+          gap: 0;
+          min-height: calc(100dvh - 64px);
+        }
+        .sh {
+          padding: 6px 18px 14px;
+          gap: 6px;
+        }
+        .sh h1 {
+          font-size: 28px;
+          flex: none;
+          margin-right: 12px;
+          display: flex;
+          align-items: center;
+          gap: 7px;
+        }
+        .sh h1 + .ph {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          border: 0;
+          background: none;
+          padding: 0;
+          height: 44px;
+          font-weight: 600;
+          font-size: 28px;
+          letter-spacing: -0.035em;
+          color: var(--mute);
+          margin-right: auto;
+        }
+        .sh .one.ph {
+          order: -1;
+          margin-right: 12px;
+        }
+        .det .row .b {
+          flex: 1 1 auto;
+        }
+        .sh .b.t {
+          width: 44px;
+          padding: 0;
+          border-radius: 50%;
+        }
+        .sh .b.t span {
+          position: absolute;
+          clip-path: inset(50%);
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+        }
+        .find {
+          margin: 0;
+        }
+        .box {
+          border-radius: 24px 24px 0 0;
+          padding: 14px 10px 20px;
+        }
+        .det {
+          display: none;
+        }
+        .in1 .side,
+        .in1 .bar {
+          display: none;
+        }
+        .in1 .det {
+          display: flex;
+          flex-direction: column;
+          min-height: 100dvh;
+          border-radius: 0;
+        }
+        .in1 .two {
+          margin: 0;
+        }
+        .det > div {
+          padding: 16px 20px 24px;
+        }
+        .det .dh .bk {
+          display: inline-flex;
+        }
+        .det .dh h2 {
+          font-size: 20px;
+        }
+        .big {
+          font-size: 60px;
+        }
+        .start {
+          display: flex;
+          flex-direction: column;
+          background: var(--act);
+          border-radius: 0;
+          min-height: calc(100dvh - 64px);
+        }
+        .at0 {
+          background: var(--act);
+        }
+        .at0 .bar {
+          color: #fff;
+        }
+        .at0 .bar a:hover {
+          color: #fff;
+        }
+        .start > .blue {
+          order: -1;
+          flex: 1;
+          padding: 20px 28px 30px;
+        }
+        .start > div:first-child {
+          background: var(--card);
+          border-radius: 30px 30px 0 0;
+          padding: 32px 24px 26px;
+          gap: 16px;
+        }
+        .start h1 {
+          font-size: 34px;
+          max-width: none;
+        }
+        .start .p:not(.sm) {
+          font-size: 17px;
+        }
+        .start .acts {
+          max-width: none;
+          width: 100%;
+          margin: 6px 0 0;
+        }
+        .full {
+          border-radius: 24px 24px 0 0;
+          min-height: calc(100dvh - 128px);
+        }
+        .full .b {
+          width: 100%;
+        }
+        .mnav {
+          display: flex;
+          gap: 18px;
+          padding: 6px 18px 14px;
+        }
+        .mnav button {
+          border: 0;
+          background: none;
+          padding: 0;
+          height: 44px;
+          font-weight: 600;
+          font-size: 28px;
+          letter-spacing: -0.035em;
+          color: var(--mute);
+        }
+        .mnav [aria-current] {
+          color: var(--ink);
+        }
+      }
+      @media (min-width: 861px) {
+        .mnav {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="a"></div>
+    <div id="d"></div>
+    <div id="t" role="status"></div>
+    <script type="module" src="desk.js"></script>
+  </body>
+</html>

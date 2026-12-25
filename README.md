@@ -1,11 +1,11 @@
-<a href="https://vubui6667.github.io/backstub/"><img src="docs/video.jpg" alt="Backstub: crypto refunds that reach the buyer. Watch the demo, 1 minute 58 seconds." width="100%"></a>
+<a href="https://vubui6667.github.io/backstub/"><img src="docs/video.jpg" alt="Try to steal this refund: the Backstub demo video, 1 minute 58 seconds" width="100%"></a>
 
 # Backstub
 
 **When a buyer pays with stablecoins from an exchange account, a refund sent back to that address
 can get lost. Backstub lets the shop refund a stub instead, and only the buyer's passkey decides where the money goes.**
 
-[**Try it live**](https://backstub.pages.dev) · [Watch the video](https://vubui6667.github.io/backstub/) · [See the contract on Stellar](https://stellar.expert/explorer/testnet/contract/CBDP34FGDFJIB3DTXDX4U5F47REWHRDQO744TRULZO42S5KRVBUES4U4) · [See a refund with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828)
+[**Try it live**](https://backstub.pages.dev) · [See it in another app](https://vubui6667.github.io/backstub/example/) · [Open the Refund Desk](https://backstub.pages.dev/desk) · [Watch the video](https://vubui6667.github.io/backstub/) · [See the contract on Stellar](https://stellar.expert/explorer/testnet/contract/CBDP34FGDFJIB3DTXDX4U5F47REWHRDQO744TRULZO42S5KRVBUES4U4) · [See a refund with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828)
 
 [![Tests](https://github.com/VuBui6667/backstub/actions/workflows/test.yml/badge.svg)](https://github.com/VuBui6667/backstub/actions/workflows/test.yml)
 
@@ -103,16 +103,47 @@ The contract can also pay a muxed `M…` address directly, in one step. That is 
 own recommendation for contract accounts, but the exchange has to support it.
 [`proof/`](proof) runs both routes on testnet and prints what the receiving side sees.
 
-## Use it from a shop
+## Use it in your app
 
-The [`backstub` package](app/sdk) has the code for the shop's server and the buyer's browser. The demo runs on it.
+An app that takes USDC on Stellar can add Backstub with the [`backstub` package](app/sdk). It keeps its own
+account and its own checkout. Backstub does the passkey, the page where buyers collect, their
+notification and the network fees.
 
 ```js
-const { stub } = await shop.open({ order: paymentHash, paid: 120_0000000n, key: passkey.key });
-await shop.refund({ stub, amount: 60_0000000n, refunded: 0n });
+// in the browser: Backstub's window opens, and the buyer saves a stub with their device
+const { key } = await saveStub({ name: 'Order 1042' });
+
+// on your server
+const { stub } = await stubs.open({ order: paymentHash, paid, key });
+await stubs.refund({ stub, amount: 60_0000000n, refunded: 0n });
+await notifyBuyer(stub);
+
+// buyers can ask for a refund from your app or from their stub, and your server answers
+await requestRefund({ stub }); // in the browser
+const { requests } = await stubs.requests();
+await stubs.decline({ stub, answer: 'Please send a photo first.' });
 ```
 
-Underneath, the shop makes two contract calls:
+The buyer's passkey signs each request, so nobody else can send one. Only the seller's account can read
+what they wrote.
+
+**[Kettle Club](https://vubui6667.github.io/backstub/example/)** is a made-up app on another website that does exactly this.
+It shows the code next to each step, and its [source](app/example/app.mjs) is one file. The [guide](app/sdk) has the rest.
+
+### No app? Use the Refund Desk
+
+The [Refund Desk](https://backstub.pages.dev/desk) is for people who sell for USDC without an app of their own. They connect
+a Stellar wallet and send each buyer a payment link. The buyer saves a stub, then pays from an exchange
+with the address and memo on the page. The desk finds the payment on Stellar. It says when one came in short,
+twice or without its memo. A payment that has already arrived can get a stub too.
+
+Buyers can ask for a refund from their stub, and the seller refunds or declines it under Requests. A
+refund takes an amount and one approval in the wallet. Backstub never holds their key. A test account is
+one click away for trying it.
+
+### Underneath
+
+The shop makes two contract calls:
 
 | When | Call |
 |---|---|
@@ -182,8 +213,10 @@ cd app && npm run test:browser  # whole journeys in Chromium, on testnet
 The browser tests need Playwright, once: `npm install --no-save playwright && npx playwright install chromium`.
 They cover the normal path, a connection lost while the money is moving, a buyer who gives up half
 way, a stranger who tries to jam the transfer, a refund made on another computer, two stubs in two
-tabs, refunds that arrive while the buyer is collecting, two devices collecting at once, notifications, and
-a lost first device. The server tests send a notification through Mozilla's real push service. GitHub runs all of them on every push.
+tabs, refunds that arrive while the buyer is collecting, two devices collecting at once, notifications,
+a lost first device, an app on another website, refund requests, payments that arrive short, twice or without a memo,
+and the Refund Desk with a test account and with a wallet.
+The wallet there is a stand-in that speaks the Varial extension's messages. The server tests send a notification through Mozilla's real push service. GitHub runs all of them on every push.
 
 ## Limits
 
@@ -191,7 +224,15 @@ a lost first device. The server tests send a notification through Mozilla's real
   One physical phone has been through the whole journey. The tests use Chromium's virtual passkeys.
 - **The page has to be honest.** A passkey prompt doesn't show the destination, so whoever
   controls the page could show one address and ask for a signature on another. For real use
-  the page belongs on Backstub's domain, not on each shop's.
+  the page belongs on Backstub's domain, not on each shop's. That's why other apps open Backstub's
+  window instead of asking for the passkey themselves.
+- **The Refund Desk's link is worth guarding.** The first device to open it can save the stub, and
+  Backstub's server passes that device's public key to the seller.
+- **Backstub's server keeps the Refund Desk's order list and the buyers' requests.** Only the seller's
+  account can read them through the site, but they aren't encrypted, so whoever runs the server could.
+  The stubs themselves are on Stellar.
+- **A payment link shows the seller's address, not a name anyone has checked.** The buyer has to trust whoever sent the link.
+- **No real wallet extension has been tried with the Refund Desk yet**, only the stand-in from the tests.
 - **Clearing the browser at the wrong moment can lose a refund.** For the few seconds it
   spends in the one-time account, only that browser has the key. The payment is already
   signed and with the relay by then, so both would have to fail.
@@ -205,7 +246,8 @@ a lost first device. The server tests send a notification through Mozilla's real
 - **An exchange address without a memo is only caught if the account says it needs one**
   ([SEP-29](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0029.md)).
 - **Memos are sent as text.** An exchange that only accepts number or hash memos may not credit them.
-- **The demo has no button for the 90-day return.** `reclaim` is in the contract and its tests only.
+- **The demo has no button for the 90-day return.** The Refund Desk shows one after 90 days, and nobody
+  has been able to press it yet. `reclaim` is covered by the contract's tests.
 - **Notifications are optional, and don't work everywhere.** The buyer can ask their device for one
   when a refund comes in. An iPhone only allows that for a page on its home screen. Without one, they
   see the refund when they open their stub.
@@ -221,8 +263,10 @@ a lost first device. The server tests send a notification through Mozilla's real
 | Folder | What's in it |
 |---|---|
 | `contract/` | The Soroban contract and its tests |
-| `app/` | The demo: page, buyer's browser code, shop server |
-| `app/sdk/` | The package for shops: open, refund, approve, collect |
+| `app/` | The server, the demo buyer's browser code and the tests |
+| `app/sdk/` | The package for other apps |
+| `app/example/` | An app on another website that uses it |
+| `app/web/` | The site's pages: the demo, the buyer's stub, paying and saving, and the Refund Desk |
 | `proof/` | The test of the two routes to an exchange |
 | `video/` | The source of the demo video |
 | `docs/` | The pictures on this page |

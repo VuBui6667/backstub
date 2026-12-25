@@ -9,15 +9,19 @@ import {
   scValToNative,
 } from '@stellar/stellar-sdk';
 import { calls, contractError } from './contract.mjs';
+import { requestBook } from './requests.mjs';
 
 export { calls, contractError, ERRORS } from './contract.mjs';
 
+const whole = s => ({ ...s, keys: s.keys.map(hex), waiting: s.refunded - s.collected });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const hex = b => Buffer.from(b).toString('hex');
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 
 /**
  * `shop` is the Keypair that owns the stubs and pays the refunds. `payer` pays the
- * network fees and may be a different one. `contract` is the Backstub contract's address.
+ * network fees and may be a different one. Instead of a Keypair, `shop` can be a wallet:
+ * { publicKey: () => 'G…', signTransaction: async xdr => signedXdr, signMessage: async text => base64 }.
+ * `contract` is the Backstub contract's address.
  */
 export function backstub({
   contract,
@@ -25,10 +29,15 @@ export function backstub({
   payer = shop,
   rpcUrl = 'https://soroban-testnet.stellar.org',
   networkPassphrase = Networks.TESTNET,
+  site,
+  pass,
 }) {
   const server = new rpc.Server(rpcUrl),
     call = calls(contract);
-  const build = (account, op, seconds = 60) =>
+  // Someone has to read and approve it in a wallet, and that takes longer.
+  const wallet = payer.signTransaction,
+    EXPIRES = wallet ? 240 : 60;
+  const build = (account, op, seconds = EXPIRES) =>
     new TransactionBuilder(account, { fee: '100000', networkPassphrase }).setTimeout(seconds).addOperation(op).build();
   async function rehearse(tx) {
     const sim = await server.simulateTransaction(tx);
@@ -53,12 +62,13 @@ export function backstub({
       sim = await rehearse(tx);
     }
     tx = rpc.assembleTransaction(tx, sim).build();
-    tx.sign(payer);
+    if (wallet) tx = TransactionBuilder.fromXDR(await payer.signTransaction(tx.toXDR()), networkPassphrase);
+    else tx.sign(payer);
     const { hash, status, errorResult } = await server.sendTransaction(tx);
     if (status === 'ERROR' || status === 'TRY_AGAIN_LATER')
       throw new Error(`Stellar didn’t take the transaction: ${errorResult?.result?.type ?? status}`);
-    // It expires after 60 seconds, so by the end of this it either happened or never will.
-    for (let n = 0; n < 75; n++) {
+    // It expires, so by the end of this it either happened or never will.
+    for (let n = 0; n < EXPIRES + 15; n++) {
       await sleep(1000);
       const r = await server.getTransaction(hash).catch(() => ({}));
       if (r.status === 'SUCCESS') return { hash, value: r.returnValue && scValToNative(r.returnValue) };
@@ -75,10 +85,22 @@ export function backstub({
   };
 
   return {
+    // Refund requests from buyers: requests(), decline() and pass(). See requests.mjs.
+    ...requestBook({ shop, site, pass }),
     /** At checkout, once the payment is there. Its transaction hash is a good `order`: 32 bytes, used once. */
     async open({ order, paid, key }) {
       const { hash, value } = await queue(call.open({ shop: shop.publicKey(), order, paid, key }));
       return { hash, stub: hex(value) };
+    },
+    /** What a payment brought to the shop, read from Stellar. Zero if it was for somebody else. */
+    async received({ payment, asset, horizonUrl = 'https://horizon-testnet.stellar.org' }) {
+      const r = await fetch(`${horizonUrl}/transactions/${payment}/payments?limit=200`);
+      if (r.status === 404 || r.status === 400) return 0n;
+      if (!r.ok) throw new Error('Stellar didn’t answer. Try again.');
+      return (await r.json())._embedded.records
+        .filter(p => p.transaction_successful && p.to === shop.publicKey())
+        .filter(p => p.asset_code === asset.code && p.asset_issuer === asset.issuer)
+        .reduce((n, p) => n + BigInt(p.amount.replace('.', '')), 0n);
     },
     /** `refunded` is the total before this one, so sending it again after a lost answer can't pay twice. */
     refund: ({ stub, amount, refunded }) => queue(call.refund({ stub, amount, refunded })),
@@ -86,9 +108,22 @@ export function backstub({
     /** Submits what the buyer approved. Anyone may do this, and nobody can change it. */
     collect: ({ stub, to, amount, approval }) => queue(call.collect({ stub, to, amount, approval })),
     addKey: ({ stub, key, approval }) => queue(call.addKey({ stub, key, approval })),
+    /** The ID a stub for this order has, whether it's open yet or not. */
+    stubId: async order => hex(await read(call.stubId({ shop: shop.publicKey(), order }))),
     async read(stub) {
-      const s = await read(call.stub({ stub }));
-      return { ...s, keys: s.keys.map(hex), waiting: s.refunded - s.collected };
+      return whole(await read(call.stub({ stub })));
+    },
+    /** Many stubs in one go. A stub that isn't there is undefined. */
+    async readMany(stubs) {
+      const found = {};
+      for (let i = 0; i < stubs.length; i += 100) {
+        const { entries } = await server.getLedgerEntries(...stubs.slice(i, i + 100).map(call.stubKey));
+        for (const e of entries) {
+          const d = e.val.contractData;
+          found[hex(scValToNative(d.key)[1])] = whole(scValToNative(d.val));
+        }
+      }
+      return stubs.map(s => found[s]);
     },
   };
 }

@@ -52,10 +52,21 @@ async function person() {
     shot: n => shots && p.waitForTimeout(500).then(() => p.screenshot({ path: `${shots}/${mode}-${n}.png` })),
     h1: t => p.locator('h1', { hasText: t }).waitFor({ timeout: 60000 }),
     tap: s => p.locator(s).click({ timeout: 40000 }),
-    async collect(to) {
-      if (to) await this.tap(`[data-to=${to}]`);
-      await this.tap('[data-a=fill]');
+    /** On the stub's own page, where a device without the demo's story lands. */
+    async collectThere(to) {
+      await this.h1('Your refund is here');
+      await this.tap('[data-a=go][data-v=where]');
+      await this.fill(to);
+      await this.tap('[data-a=check]');
+      await this.h1('Check it before');
+    },
+    async fill(to) {
+      if (to) await this.tap(`[data-a=to][data-v=${to}]`);
+      await this.tap('[data-a=fill], [data-a=sample]');
       await p.waitForFunction(() => document.getElementById('addr').value.length == 56);
+    },
+    async collect(to) {
+      await this.fill(to);
       await this.tap('[data-a=claim]');
       await p.locator('.sheet').waitFor({ timeout: 30000 });
       await this.shot('approve');
@@ -99,17 +110,16 @@ try {
   const { p, tap, h1, shot, cdp } = me;
   const first = await me.device('internal');
   await p.goto(url);
-  await tap('.do [data-a=buy]');
-  await h1('Paid, from a shared wallet');
+  await tap('[data-a=buy]');
+  await h1('You paid from a shared wallet');
   say('paid from the exchange');
   await shot('paid');
   await p.reload();
-  await h1('Paid, from a shared wallet');
-  await tap('.do [data-a=add]');
-  await tap('[data-a=yes]');
-  await h1('Maya returns');
+  await h1('You paid from a shared wallet');
+  await tap('[data-a=add]');
+  await h1('Maya sent');
   say('stub opened');
-  if (phone) await tap('[data-q="60.00"]');
+  if (phone) await tap('[data-a=q][data-v="60.00"]');
   if (mode === 'apart') {
     const one = p.url(),
       id = new URL(one).searchParams.get('stub');
@@ -130,20 +140,19 @@ try {
       },
     });
     await tab.goto(url);
-    await tab.locator('h1', { hasText: 'Maya returns' }).waitFor({ timeout: 30000 });
-    await tab.locator('#cta').click();
-    await tab.locator('.do [data-a=buy]').click();
-    await tab.locator('.do [data-a=add]').click();
-    await tab.locator('[data-a=yes]').click();
-    await tab.locator('h1', { hasText: 'Maya returns' }).waitFor({ timeout: 60000 });
+    await tab.locator('h1', { hasText: 'Maya sent' }).waitFor({ timeout: 30000 });
+    await tab.locator('#cta [data-a=reset]').click();
+    await tab.locator('[data-a=buy]').click();
+    await tab.locator('[data-a=add]').click();
+    await tab.locator('h1', { hasText: 'Maya sent' }).waitFor({ timeout: 60000 });
     const two = tab.url();
     if (one === two) throw new Error('same stub twice');
     say('second tab, second stub');
-    await tap('[data-q="60.00"]');
+    await tap('[data-a=q][data-v="60.00"]');
     await tap('[data-a=refund]');
     await h1('steal');
     await tab.waitForTimeout(9000);
-    if (!(await tab.locator('h1').innerText()).includes('Maya returns'))
+    if (!(await tab.locator('h1').innerText()).includes('Maya sent'))
       throw new Error('the refund went to the other tab’s stub');
     say('first tab refunded its own stub');
     // The shop refunds from somewhere else. The buyer's page notices.
@@ -162,14 +171,14 @@ try {
     await shot('waiting');
     // An exchange address without a memo is stopped before anyone approves anything.
     const { exchange } = await api('config');
-    await tap('[data-to=wa]');
+    await tap('[data-a=to][data-v=wa]');
     await p.fill('#addr', exchange);
     await tap('[data-a=claim]');
     await p.locator('.err', { hasText: 'needs a memo' }).waitFor({ timeout: 20000 });
     say('exchange address without a memo refused');
-    await tap('[data-to=ex]');
+    await tap('[data-a=to][data-v=ex]');
     await me.collect();
-    await h1('has her money');
+    await h1('You have your money back');
     say('OK');
     await b.close();
     server?.close();
@@ -177,6 +186,8 @@ try {
     process.exit(bad.length ? 1 : 0);
   }
   if (mode === 'notify') {
+    await tap('a[href^="stub?"]');
+    await h1('No refund yet');
     // A test browser has no push service, so its answer is made up here. api.test.mjs uses a real one.
     await p.evaluate(() => {
       const b = n => btoa(String.fromCharCode(...new Uint8Array(n))).replaceAll('=', '');
@@ -188,7 +199,7 @@ try {
       });
     });
     await tap('[data-a=bell]');
-    await p.locator('.spare', { hasText: 'gets a notification' }).waitFor({ timeout: 30000 });
+    await p.locator('.acts', { hasText: 'gets a notification' }).waitFor({ timeout: 30000 });
     await me.shot('bell');
     const id = new URL(p.url()).searchParams.get('stub');
     const seen = await me.ctx.serviceWorkers()[0].evaluate(
@@ -205,7 +216,7 @@ try {
     say(seen);
     if (!seen.includes('60.00 USDC') || !seen.includes(id)) throw new Error('the notification is missing or wrong');
     await p.reload();
-    await p.locator('.spare', { hasText: 'gets a notification' }).waitFor({ timeout: 30000 });
+    await p.locator('.acts', { hasText: 'gets a notification' }).waitFor({ timeout: 30000 });
     say('OK');
     await b.close();
     server?.close();
@@ -223,11 +234,10 @@ try {
     ]) {
       if (mine === 'ex') {
         await p.goto(url);
-        await tap('#cta');
-        await tap('.do [data-a=buy]');
-        await tap('.do [data-a=add]');
-        await tap('[data-a=yes]');
-        await h1('Maya returns');
+        await tap('#cta [data-a=reset]');
+        await tap('[data-a=buy]');
+        await tap('[data-a=add]');
+        await h1('Maya sent');
         await tap('[data-a=refund]');
         await h1('steal');
       }
@@ -242,31 +252,13 @@ try {
       for (const credential of creds)
         await other.cdp.send('WebAuthn.addCredential', { authenticatorId: key, credential });
       await tap('[data-a=go]');
-      for (const [who, to] of [
-        [me, mine],
-        [other, theirs],
-      ]) {
-        if (who === other) {
-          await other.p.goto(p.url());
-          await other.h1('A refund is waiting');
-        }
-        await who.tap(`[data-to=${to}]`);
-        await who.tap('[data-a=fill]');
-        await who.p.waitForFunction(() => document.getElementById('addr').value.length == 56);
-        await who.tap('[data-a=claim]');
-        await who.p.locator('.sheet').waitFor({ timeout: 30000 });
-      }
-      await other.tap('[data-a=yes]');
-      await other.h1('has her money').catch(async e => {
-        throw new Error(
-          'the faster device: ' +
-            (await other.p
-              .locator('.sheet')
-              .innerText()
-              .catch(() => 'no sheet')) +
-            e.message,
-        );
-      });
+      await me.fill(mine);
+      await tap('[data-a=claim]');
+      await p.locator('.sheet').waitFor({ timeout: 30000 });
+      await other.p.goto(p.url());
+      await other.collectThere(theirs);
+      await other.tap('[data-a=approve]');
+      await other.h1('Your money is sent');
       await tap('[data-a=yes]');
       await p.locator('.sheet .err').waitFor({ timeout: 60000 });
       const no = await p.locator('.sheet .err').innerText();
@@ -275,9 +267,9 @@ try {
         throw new Error('the slower device must say where the money went');
       await other.ctx.close();
       await tap('[data-a=close]');
-      await h1('has her money');
+      await h1('You have your money back');
       say('and its page catches up');
-      if (await p.locator('.kv', { hasText: 'To' }).count()) throw new Error('shows an address the money didn’t go to');
+      if (await p.locator('.rv', { hasText: 'To' }).count()) throw new Error('shows an address the money didn’t go to');
     }
     say('OK');
     await b.close();
@@ -297,7 +289,7 @@ try {
     await tap('[data-a=refund]');
     await h1('steal');
     await tap('[data-a=go]');
-    await tap('[data-to=wa]');
+    await tap('[data-a=to][data-v=wa]');
     await tap('[data-a=fill]');
     await p.waitForFunction(() => document.getElementById('addr').value.length == 56);
     let sent;
@@ -307,12 +299,12 @@ try {
     await more('300000000', '300000000');
     await tap('[data-a=claim]');
     await p.locator('.sheet').waitFor({ timeout: 30000 });
-    const asks = await p.locator('.sheet h3').innerText();
+    const asks = await p.locator('.sheet .big').innerText();
     if (!asks.includes('60.00')) throw new Error('the page asks to approve an old amount: ' + asks);
     // One more comes in while the buyer reads. They approve what they see, and the rest waits.
     await more('600000000', '600000000');
     await tap('[data-a=yes]');
-    await h1('has her money');
+    await h1('You have your money back');
     if (sent !== '600000000') throw new Error('signed another amount: ' + sent);
     say('signed exactly what the page showed');
     await p.reload();
@@ -329,10 +321,10 @@ try {
   say('refunded');
   if (phone) {
     await tap('[data-a=rest]');
-    await p.locator('.ln', { hasText: 'Refunded' }).nth(1).waitFor({ timeout: 60000 });
+    await p.waitForFunction(() => document.getElementById('am').textContent === '120.00', null, { timeout: 60000 });
     say('second half refunded');
   }
-  for (const k of ['nv', 'em', 'hi']) await tap(`[data-k=${k}]`);
+  for (const k of ['nv', 'em', 'hi']) await tap(`[data-a=try][data-v=${k}]`);
   await h1('couldn’t');
   say('three attacks blocked');
   await shot('blocked');
@@ -342,32 +334,34 @@ try {
   await tap('[data-a=go]');
 
   if (phone) {
+    const link = new URL('stub' + new URL(p.url()).search, url).href;
+    await p.goto(link);
+    await h1('Your refund is here');
     const key = await me.device('usb');
-    await tap('[data-a=spare]');
-    await tap('[data-a=yes]');
+    await tap('[data-a=go][data-v=spare]');
+    await tap('[data-a=addspare]');
     // The virtual key touches itself and answers for the first device, so the approval
     // fails once. Hands off the key, and the second try carries on.
-    await p.locator('.sheet .err').waitFor({ timeout: 30000 });
+    await p.locator('.err').waitFor({ timeout: 30000 });
     await cdp.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId: key, enabled: false });
-    await tap('[data-a=yes]');
-    await p.locator('[data-a=copy]').waitFor({ timeout: 60000 });
+    await tap('[data-a=addspare]');
+    await h1('Either device can collect');
     say('spare device added');
-    await tap('[data-a=copy]');
-    await p.locator('.spare', { hasText: 'copied' }).waitFor();
+    await tap('[data-a=link]');
+    await p.locator('[data-a=link]', { hasText: 'Copied' }).waitFor();
     await shot('spare');
-    const link = await p.evaluate(() => navigator.clipboard.readText());
+    if ((await p.evaluate(() => navigator.clipboard.readText())) !== link) throw new Error('copied the wrong link');
     const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId: key });
 
     // A stranger with the link gets nowhere.
     const thief = await person();
     await thief.device('internal');
     await thief.p.goto(link);
-    await thief.h1('A refund is waiting');
-    await thief.collect('wa');
-    await thief.p.locator('.sheet .err').waitFor({ timeout: 70000 });
-    const no = await thief.p.locator('.sheet .err').innerText();
-    say('stranger with the link:', no);
-    if (!/^(Not approved|That passkey isn’t on this stub)/.test(no)) throw new Error('refused for the wrong reason');
+    await thief.collectThere('wa');
+    await thief.tap('[data-a=approve]');
+    await thief.h1('Saved on another device');
+    await thief.shot('stranger');
+    say('a stranger with the link gets nothing');
     await me.ctx.close();
     say('first device gone, browser data too');
 
@@ -377,9 +371,20 @@ try {
     for (const credential of credentials)
       await me.cdp.send('WebAuthn.addCredential', { authenticatorId: spare, credential });
     await me.p.goto(link);
-    await me.h1('A refund is waiting');
-    await me.shot('linked');
-    await me.collect('wa');
+    await me.collectThere('wa');
+    await me.shot('review');
+    await me.tap('[data-a=approve]');
+    await me.h1('Your money is sent');
+    await me.shot('sent');
+    say('collected with the spare:', await me.p.locator('.acts a').getAttribute('href'));
+    await me.p.reload();
+    await me.h1('You collected your refund');
+    if (bad.length) throw new Error('page errors: ' + bad);
+    say('OK');
+    await b.close();
+    server?.close();
+    server?.closeAllConnections();
+    process.exit();
   } else if (mode === 'exchange') await me.collect();
   else if (mode === 'dust') {
     const { dust } = await stranger();
@@ -401,7 +406,7 @@ try {
       await r.continue();
     });
     await me.collect();
-    await h1('has her money');
+    await h1('You have your money back');
     say('collected all the same');
     const there = () => fetch('https://horizon-testnet.stellar.org/accounts/' + hop).then(r => r.status);
     if ((await there()) !== 200) throw new Error('the dust should have kept the account open');
@@ -429,7 +434,7 @@ try {
     cut = false;
     if (mode === 'rescue') {
       await tap('[data-a=close]');
-      await tap('#cta');
+      await tap('#cta [data-a=reset]');
       await h1('Crypto refunds');
       const left = () =>
         p.evaluate(() => JSON.parse(localStorage.getItem('backstub-trips') ?? '[]').filter(t => !t.done).length);
@@ -442,15 +447,15 @@ try {
     } else await tap('[data-a=yes]');
   }
   if (mode !== 'rescue') {
-    await me.h1('has her money');
+    await me.h1('You have your money back');
     say('collected');
     await me.shot('done');
     say(
-      (await me.p.locator('.kv').allInnerTexts()).join(' | ').replace(/\n/g, ' '),
-      await me.p.locator('.kv a').getAttribute('href'),
+      (await me.p.locator('.rv').allInnerTexts()).join(' | ').replace(/\n/g, ' '),
+      await me.p.locator('.rv a').getAttribute('href'),
     );
     await me.p.reload();
-    await me.h1('has her money');
+    await me.h1('You have your money back');
     say('still there after a reload');
   }
   if (bad.length) throw new Error('page errors: ' + bad);

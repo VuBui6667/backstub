@@ -4,14 +4,19 @@
 import crypto from 'node:crypto';
 import * as S from '@stellar/stellar-sdk';
 import { calls, contractError } from './sdk/contract.mjs';
+import { askMessage } from './sdk/buyer.mjs';
 import { isOnward, openAccount } from './sdk/exchange.mjs';
+import { passHash } from './sdk/requests.mjs';
 import { pushKey, ring, subscription } from './push.mjs';
 import place from './contract.json' with { type: 'json' };
 
 const CONTRACT = place.contract;
-let shop, relay, exchange, wallet, lanes, hopLanes, secret, bell, book;
-/** Takes one random seed, or the accounts that setup.mjs made. `store` keeps who wants to hear about refunds. */
-export function openShop({ seed, accounts, store }) {
+let shop, relay, exchange, wallet, lanes, hopLanes, secret, bell, book, alarm;
+/**
+ * Takes one random seed, or the accounts that setup.mjs made. `store` keeps requests, orders and who
+ * wants to hear about refunds. `wake` has to call `remind` at the time it's given.
+ */
+export function openShop({ seed, accounts, store, wake }) {
   if (!accounts && !(seed?.length >= 32)) throw new Error('BACKSTUB_SEED needs at least 32 random characters.');
   const derive = (from, k) =>
     S.Keypair.fromRawEd25519Seed(
@@ -27,6 +32,7 @@ export function openShop({ seed, accounts, store }) {
   bell = pushKey(secret);
   const m = new Map();
   book = store ?? { get: async k => m.get(k), put: async (k, v) => void m.set(k, v) };
+  alarm = wake ?? (at => void setTimeout(remind, Math.min(at - Date.now(), 2e9)).unref?.());
   // An account can only have one transaction on its way. With several accounts
   // to send from, people using the shop at the same time don't wait for each other.
   const many = kind => [1, 2, 3, 4].map(n => derive(seed ?? accounts.relay, kind + n));
@@ -199,6 +205,10 @@ const amount = v => {
   if (typeof v !== 'string' || !/^[1-9]\d{0,17}$/.test(v)) throw new Say('Bad amount.');
   return BigInt(v);
 };
+const digits = v => {
+  if (typeof v !== 'string' || !/^[1-9]\d{5,11}$/.test(v)) throw new Say('Bad memo.');
+  return v;
+};
 const payee = v => {
   if (typeof v === 'string' && S.StrKey.isValidContract(v)) return v;
   return account(v);
@@ -214,20 +224,31 @@ const signed = s => ({
   key: [0, 1, 2].includes(s?.key) ? s.key : 0,
 });
 
+const anyStub = id => simulate(call.stub({ stub: id }));
+/** One of this demo's own. Buyers of other apps can use the relay too, but only their app refunds them. */
 async function stub(id) {
-  const s = await simulate(call.stub({ stub: id }));
+  const s = await anyStub(id);
   if (s.shop !== shop.publicKey()) throw new Say('That stub belongs to another shop.');
   return s;
 }
 
-/** Nobody waits for this, and a refund never fails because of it. */
-async function tell(id, n) {
+/** Looks at a stub and notifies its buyer if there's news. It comes from Stellar, so anyone may ask. */
+const news = id =>
+  inLine('news' + id, async () => {
+    const s = await anyStub(id),
+      total = String(s.refunded);
+    await answered(id, s);
+    if (s.refunded === s.collected || (await book.get('told:' + id)) === total) return;
+    await book.put('told:' + id, total);
+    if (((await book.get('watch:' + id)) ?? []).length) await later(id, s);
+    await tell(id, { amount: (Number(s.refunded - s.collected) / 1e7).toFixed(2) });
+  }).catch(e => console.error('news', e.message));
+async function tell(id, what) {
   try {
     const all = (await book.get('watch:' + id)) ?? [];
-    const amount = (Number(n) / 1e7).toFixed(2);
     const there = await Promise.all(
       all.map(d =>
-        ring(d, { id, amount }, bell, 'https://backstub.pages.dev').catch(e => {
+        ring(d, { id, ...what }, bell, 'https://backstub.pages.dev').catch(e => {
           console.error(e.message);
           return true;
         }),
@@ -245,6 +266,74 @@ async function tell(id, n) {
     console.error('tell', e.message);
   }
 }
+
+// A refund can be taken back after 90 days. A week before that, its buyer hears about it once more.
+const WARN = 83 * 864e5;
+const later = (id, s) =>
+  inLine('due', async () => {
+    const all = ((await book.get('due')) ?? []).filter(d => d[0] !== id);
+    all.push([id, Number(s.last_refund) * 1000 + WARN]);
+    await book.put('due', all.slice(-1000));
+    alarm(Math.max(Date.now() + 1000, Math.min(...all.map(d => d[1]))));
+  });
+/** Notifies whoever has a week left. */
+export const remind = (now = Date.now()) =>
+  inLine('due', async () => {
+    const all = (await book.get('due')) ?? [],
+      rest = all.filter(d => d[1] > now);
+    for (const [id] of all.filter(d => d[1] <= now))
+      try {
+        const s = await anyStub(id);
+        // A later refund starts the 90 days again, and has a place on this list by itself.
+        if (s.refunded > s.collected && Number(s.last_refund) * 1000 + WARN <= now)
+          await tell(id, { amount: (Number(s.refunded - s.collected) / 1e7).toFixed(2), left: 7 });
+      } catch (e) {
+        console.error('remind', e.message);
+      }
+    await book.put('due', rest);
+    if (rest.length) alarm(Math.max(now + 1000, Math.min(...rest.map(d => d[1]))));
+  });
+
+// ---- requests for a refund ----
+// The buyer's passkey signs a request, so nobody else can make one. The seller's account
+// signs a pass to read them, because what a buyer writes is between the two of them.
+const REASONS = ['returned', 'missing', 'wrong', 'other'];
+const words = (v, max, what) => {
+  if (typeof v !== 'string' || v.length > max) throw new Say(`Keep ${what} under ${max} characters.`);
+  return v.trim();
+};
+/** Changes one request, and its line in the seller's list. */
+const setAsk = async (by, a) => {
+  await book.put('ask:' + a.id, a);
+  await inLine('asks' + by, async () => {
+    const all = ((await book.get('asks:' + by)) ?? []).filter(x => x[0] !== a.id);
+    if (a.state !== 'withdrawn') all.unshift([a.id, a.state, a.at]);
+    all.sort((x, y) => y[2] - x[2]);
+    await book.put('asks:' + by, all.slice(0, 1000));
+  });
+};
+const onAsk = (id, job) => inLine('ask' + id, job);
+/** A refund that came after the request answers it, whoever sent it and from wherever. */
+const answered = (id, s) =>
+  onAsk(id, async () => {
+    const a = await book.get('ask:' + id);
+    if (a && a.state !== 'refunded' && a.state !== 'withdrawn' && s.refunded > BigInt(a.had))
+      await setAsk(s.shop, { ...a, state: 'refunded', refunded: String(s.refunded - BigInt(a.had)) });
+  });
+async function seller({ by, until, pass }) {
+  const who = account(by),
+    end = Date.parse(until);
+  const ok =
+    typeof until === 'string' &&
+    end > Date.now() &&
+    end < Date.now() + 32 * 864e5 &&
+    typeof pass === 'string' &&
+    pass.length < 100 &&
+    S.Keypair.fromPublicKey(who).verify(Buffer.from(await passHash(who, until)), Buffer.from(pass, 'base64'));
+  if (!ok) throw new Say('Confirm that this is your account.', 401);
+  return who;
+}
+const shown = ({ token, ...a }) => a;
 
 // ---- test money goes round in a circle ----
 const usdcOf = async k =>
@@ -369,7 +458,13 @@ async function forge(challenge) {
 
 const api = {
   async config() {
-    return { relay: relay.publicKey(), exchange: exchange.publicKey(), wallet: wallet.publicKey(), push: bell.public };
+    return {
+      relay: relay.publicKey(),
+      exchange: exchange.publicKey(),
+      wallet: wallet.publicKey(),
+      push: bell.public,
+      shop: shop.publicKey(),
+    };
   },
   // The test exchange pays for the order from the wallet all its customers share. The
   // buyer's browser makes up `order` and tells only the shop, which turns it into the
@@ -433,28 +528,211 @@ const api = {
       if (n <= PAID) await stock(shop, Number(n) / 1e7);
       try {
         const { hash } = await invoke(call.refund({ stub: sid, amount: n, refunded: before }));
-        tell(id, n);
+        news(id); // nobody waits for this, and a refund never fails because of it
         return { hash };
       } catch (e) {
         if (await paid().catch(() => false)) {
-          tell(id, n);
+          news(id);
           return { hash: null, already: true };
         }
         throw e;
       }
     });
   },
-  /** Remembers a device that wants to hear when this stub is refunded. */
-  async watch({ id, ...device }) {
-    const d = subscription(device);
-    if (!d) throw new Say('This browser’s notifications aren’t supported.');
-    await stub(hex(id, 32));
-    return inLine('watch' + id, async () => {
-      const all = ((await book.get('watch:' + id)) ?? []).filter(x => x.endpoint !== d.endpoint);
-      if (all.length >= 5) throw new Say('Enough devices already get notifications for this stub.', 422);
-      await book.put('watch:' + id, [...all, d]);
+  /** Another app says it refunded a stub. */
+  async refunded({ id }) {
+    await news(hex(id, 32));
+    return {};
+  },
+  // The Refund Desk sends the buyer a link. `token` is a secret in that link. It carries the
+  // buyer's public key to the desk, and then the stub's ID back to the buyer.
+  // With `asks`, the link asks for a payment first, and `memo` marks that payment.
+  async offer({ token, name, by, paid, at, asks, memo }) {
+    const k = 'offer:' + hex(token, 16);
+    if (typeof name !== 'string' || !name.trim() || name.length > 60)
+      throw new Say('Give the order a name of up to 60 characters.');
+    return inLine(k, async () => {
+      if (await book.get(k)) throw new Say('That link is taken.', 409);
+      await book.put(k, {
+        name: name.trim(),
+        by: account(by),
+        ...(paid !== undefined && { paid: String(amount(paid)) }),
+        ...(asks !== undefined && { asks: String(amount(asks)), memo: digits(memo) }),
+        ...(Number.isSafeInteger(at) && { at }),
+      });
       return {};
     });
+  },
+  async offered({ token }) {
+    const o = await book.get('offer:' + hex(token, 16));
+    if (!o) throw new Say('That link is broken. Ask for a new one.', 404);
+    return o;
+  },
+  /** The first device to answer gets the stub. The link is no use after that. */
+  async accept({ token, key }) {
+    const k = 'offer:' + hex(token, 16);
+    return inLine(k, async () => {
+      const o = await api.offered({ token });
+      if (o.key && o.key !== key) throw new Say('Another device already saved this stub.', 409);
+      if (!o.key) await book.put(k, { ...o, key: hex(key, 65), saved: Date.now() });
+      return {};
+    });
+  },
+  async ready({ token, id }) {
+    const k = 'offer:' + hex(token, 16),
+      o = await api.offered({ token }),
+      s = await anyStub(hex(id, 32));
+    if (s.shop !== o.by || Buffer.from(s.keys[0]).toString('hex') !== o.key)
+      throw new Say('That’s not the stub for this link.', 422);
+    if (o.stub === id || o.more?.includes(id)) return {};
+    // A buyer who paid twice has a second stub, for the second payment.
+    await inLine(k, async () => {
+      const now = await book.get(k);
+      await book.put(k, now.stub ? { ...now, more: [...(now.more ?? []), id].slice(-9) } : { ...now, stub: id });
+    });
+    const waiting = await book.get('watch:' + token);
+    if (waiting && !o.stub) await book.put('watch:' + id, waiting);
+    if (waiting && !o.stub) tell(token, { ready: 1, id });
+    if (o.stub) news(id);
+    return {};
+  },
+  /** The buyer paid and waits for the seller to open the stub. Once a day at most. */
+  async nudge({ token }) {
+    const k = 'offer:' + hex(token, 16);
+    return inLine(k, async () => {
+      const o = await api.offered({ token });
+      if (!o.key || o.stub) throw new Say('There’s nothing to remind the seller of.', 409);
+      if (Date.now() - (o.nudged ?? 0) < 864e5) return { nudged: o.nudged };
+      const nudged = Date.now();
+      await book.put(k, { ...o, nudged });
+      tell(o.by, { nudge: o.name });
+      return { nudged };
+    });
+  },
+  /** A seller's own list of orders, so that it's there on their other computers too. */
+  async orders({ put = [], ...who }) {
+    const by = await seller(who);
+    if (!Array.isArray(put) || put.length > 40) throw new Say('Bad request.');
+    return inLine('orders' + by, async () => {
+      const all = new Map(((await book.get('orders:' + by)) ?? []).map(o => [o.token, o]));
+      for (const o of put) {
+        hex(o?.token, 16);
+        if (JSON.stringify(o).length > 4000 || !Number.isSafeInteger(o.at)) throw new Say('Bad request.');
+        if (!(all.get(o.token)?.rev > o.rev)) all.set(o.token, o);
+      }
+      // One record holds up to 2 MB. The oldest orders give way, and stay in the seller's browser.
+      let room = 6e5;
+      const orders = [...all.values()].sort((a, b) => b.at - a.at).filter(o => (room -= JSON.stringify(o).length) > 0);
+      if (put.length) await book.put('orders:' + by, orders);
+      return { orders };
+    });
+  },
+  /** The buyer asks for a refund, or takes the request back with an amount of 0. */
+  async ask({ id, amount: a, reason, note = '', name = '', at, token, sig }) {
+    const sid = hex(id, 32),
+      back = a === '0',
+      n = back ? 0n : amount(a);
+    if (!back && !REASONS.includes(reason)) throw new Say('Say what happened.');
+    if (!Number.isSafeInteger(at) || Math.abs(Date.now() - at) > 6e5)
+      throw new Say('This took too long, or your device’s clock is off. Try again.', 422);
+    const s = await anyStub(sid),
+      left = s.paid - s.refunded;
+    if (n > left)
+      throw new Say(
+        left ? 'That’s more than is left to refund on this order.' : 'This order is already refunded.',
+        422,
+      );
+    const mine = await askMessage({
+      contract: CONTRACT,
+      networkPassphrase: NET,
+      stub: sid,
+      nonce: s.nonce,
+      amount: a,
+      reason,
+      note,
+      name,
+      at,
+    });
+    if (!(await approved(s, mine, sig))) throw new Say('Only the device that saved this stub can ask.', 422);
+    return onAsk(sid, async () => {
+      const was = await book.get('ask:' + sid);
+      if (was?.at >= at) throw new Say('This request was sent already.', 409);
+      if (back && was?.state !== 'open') throw new Say('The seller already answered. Reload the page.', 409);
+      await setAsk(s.shop, {
+        ...(back
+          ? { ...was, state: 'withdrawn', at }
+          : {
+              id: sid,
+              amount: String(n),
+              paid: String(s.paid),
+              reason,
+              note: words(note, 500, 'the note'),
+              name: words(name, 60, 'the name'),
+              at,
+              had: String(s.refunded),
+              token: hex(token, 16),
+              state: 'open',
+            }),
+      });
+      if (!back) tell(s.shop, { asked: (Number(n) / 1e7).toFixed(2), name: words(name, 60, 'the name') });
+      return {};
+    });
+  },
+  /** How a request stands. What was said is only for the device that asked, which has the token. */
+  async asked({ id, token }) {
+    const a = await book.get('ask:' + hex(id, 32));
+    if (!a) return { state: 'none' };
+    return a.token === token ? shown(a) : { state: a.state };
+  },
+  /** One page of a seller's requests. */
+  async requests({ state = 'open', page = 0, size = 20, stub: only, ...who }) {
+    const by = await seller(who),
+      all = (await book.get('asks:' + by)) ?? [];
+    const total = Object.fromEntries(
+      ['open', 'refunded', 'declined'].map(k => [k, all.filter(x => x[1] === k).length]),
+    );
+    if (!Object.hasOwn(total, state)) throw new Say('Bad request.');
+    const at = Number.isSafeInteger(page) && page > 0 ? page : 0,
+      n = Number.isSafeInteger(size) && size > 0 && size <= 50 ? size : 20;
+    const ids = only
+      ? all.filter(x => x[0] === only).map(x => x[0])
+      : all
+          .filter(x => x[1] === state)
+          .slice(at * n, at * n + n)
+          .map(x => x[0]);
+    const requests = (await Promise.all(ids.map(i => book.get('ask:' + i)))).filter(Boolean).map(shown);
+    return { requests, total, page: at, open: all.filter(x => x[1] === 'open').map(x => x[0]) };
+  },
+  async decline({ id, answer = '', ...who }) {
+    const by = await seller(who),
+      sid = hex(id, 32),
+      say = words(answer, 500, 'the answer');
+    if ((await anyStub(sid)).shop !== by) throw new Say('That stub belongs to another seller.', 422);
+    await onAsk(sid, async () => {
+      const a = await book.get('ask:' + sid);
+      if (a?.state !== 'open') throw new Say('This request isn’t open any more.', 409);
+      await setAsk(by, { ...a, state: 'declined', answer: say });
+    });
+    tell(sid, { declined: 1 });
+    return {};
+  },
+  /**
+   * Remembers a device that wants to hear about a stub, about a link that has no stub yet, or, for a
+   * seller with a pass, about requests. `off` forgets it.
+   */
+  async watch({ id, token, by, until, pass, off, ...device }) {
+    const d = subscription(device);
+    if (!d) throw new Say('This browser’s notifications aren’t supported.');
+    const what = id ? hex(id, 32) : token ? hex(token, 16) : await seller({ by, until, pass });
+    const s = id && (await anyStub(id));
+    if (token && !id) await api.offered({ token });
+    await inLine('watch' + what, async () => {
+      const all = ((await book.get('watch:' + what)) ?? []).filter(x => x.endpoint !== d.endpoint);
+      if (all.length >= 5 && !off) throw new Say('Enough devices already get these notifications.', 422);
+      await book.put('watch:' + what, off ? all : [...all, d]);
+    });
+    if (s && s.refunded > s.collected && !off) await later(id, s);
+    return {};
   },
   // The attacks run against the live contract. A refused call never becomes a
   // transaction, so there is no hash to show, only the contract's own error.
@@ -526,7 +804,7 @@ const api = {
     // which saves them a wait. Those few are first come, first served. A stranger can
     // use them up, but not the tries of a buyer whose passkey picked this very account.
     const sid = hex(id, 32),
-      s = await stub(sid),
+      s = await anyStub(sid),
       left = s.refunded - s.collected;
     if (!left) throw new Say('There’s nothing left on this stub.', 422);
     if (
@@ -640,7 +918,16 @@ export async function answer(q, who) {
   const out = (status, body) =>
     new Response(JSON.stringify(body), {
       status,
-      headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+      headers: {
+        'content-type': 'application/json',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+        // Other apps may say that they refunded a stub, and handle their own requests with a
+        // pass that their account signed. Nothing else is open to other sites.
+        ...(['/api/refunded', '/api/requests', '/api/decline'].includes(path) && {
+          'access-control-allow-origin': '*',
+        }),
+      },
     });
   try {
     const name = path.match(/^\/api\/(\w+)$/)?.[1];
@@ -652,12 +939,16 @@ export async function answer(q, who) {
       orders.clear();
       hour = now;
     }
-    // These two cost the most.
+    // These cost the most.
     const count = k => {
       hits.set(k, (hits.get(k) ?? 0) + 1);
       return hits.get(k);
     };
-    if (count(who) > 600 || ((name === 'open' || name === 'pay') && count(who + ' ' + name) > 90))
+    if (
+      count(who) > 1500 ||
+      ((name === 'open' || name === 'pay' || name === 'offer' || name === 'ask' || name === 'watch') &&
+        count(who + ' ' + name) > 90)
+    )
       throw new Say('Too many tries. Come back in an hour.', 429);
     const raw = await q.text();
     if (raw.length > 20000) throw new Say('Too large.', 413);

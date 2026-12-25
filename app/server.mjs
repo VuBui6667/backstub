@@ -17,10 +17,20 @@ openShop(
       : { seed: fs.readFileSync(mine, 'utf8').trim() },
 );
 
+const images = { '/icon.png': 1, '/og-home.jpg': 1, '/og-desk.jpg': 1, '/og-stub.jpg': 1, '/og-pay.jpg': 1 };
 const files = {
   '/': ['index.html', 'text/html; charset=utf-8'],
-  '/live.js': ['live.js', 'text/javascript'],
+  '/home.js': ['home.js', 'text/javascript'],
   '/sw.js': ['sw.js', 'text/javascript'],
+  '/save': ['save.html', 'text/html; charset=utf-8'],
+  '/pay.js': ['pay.js', 'text/javascript'],
+  '/stub': ['stub.html', 'text/html; charset=utf-8'],
+  '/ask': ['stub.html', 'text/html; charset=utf-8'],
+  '/stub.js': ['stub.js', 'text/javascript'],
+  '/save.js': ['save.js', 'text/javascript'],
+  '/pay': ['pay.html', 'text/html; charset=utf-8'],
+  '/desk': ['desk.html', 'text/html; charset=utf-8'],
+  '/desk.js': ['desk.js', 'text/javascript'],
 };
 export const server = http.createServer(async (q, r) => {
   const url = new URL(q.url, 'http://localhost'),
@@ -29,6 +39,10 @@ export const server = http.createServer(async (q, r) => {
     return r
       .writeHead(200, { 'content-type': file[1], 'cache-control': 'no-cache' })
       .end(fs.readFileSync(at('dist/' + file[0])));
+  if (Object.hasOwn(images, url.pathname))
+    return r
+      .writeHead(200, { 'content-type': url.pathname.endsWith('png') ? 'image/png' : 'image/jpeg' })
+      .end(fs.readFileSync(at('web/img' + url.pathname)));
   let body = '';
   for await (const c of q) if (body.length <= 20000) body += c; // read to the end, or the caller gets no answer
   const a = await answer(new Request(url, { method: q.method, body: body || undefined }), q.socket.remoteAddress);

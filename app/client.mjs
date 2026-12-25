@@ -15,7 +15,7 @@ import {
   rpc,
   scValToNative,
 } from '@stellar/stellar-sdk';
-import { addKeyMessage, approve, collectMessage, createPasskey } from './sdk/buyer.mjs';
+import { approve, collectMessage, createPasskey } from './sdk/buyer.mjs';
 import { onward } from './sdk/exchange.mjs';
 import { contract as CONTRACT } from './contract.json';
 
@@ -44,8 +44,9 @@ let cur = null;
 const load = () => (cur ? read(STUBS, {})[cur] : read(DRAFT)) ?? {};
 const save = x =>
   cur ? write(STUBS, { ...read(STUBS, {}), [cur]: { ...load(), ...x } }) : write(DRAFT, { ...load(), ...x });
-function use(id) {
+export function use(id, demo) {
   cur = id;
+  if (!demo) return;
   write(LAST, id);
   history.replaceState(null, '', '?stub=' + id);
 }
@@ -56,7 +57,7 @@ function startAfresh() {
   history.replaceState(null, '', location.pathname);
 }
 
-async function post(name, body = {}) {
+export async function post(name, body = {}) {
   let r;
   try {
     r = await fetch('api/' + name, {
@@ -65,10 +66,10 @@ async function post(name, body = {}) {
       body: JSON.stringify(body),
     });
   } catch {
-    throw new Error('Can’t reach the shop. Check your connection.');
+    throw new Error('Can’t reach Backstub. Check your connection.');
   }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error ?? 'Something went wrong. Try again.');
+  if (!r.ok) throw Object.assign(new Error(j.error ?? 'Something went wrong. Try again.'), { status: r.status });
   return j;
 }
 const configured = post('config');
@@ -84,7 +85,7 @@ async function acct(id) {
   return r.json();
 }
 const chain = new rpc.Server('https://soroban-testnet.stellar.org');
-async function readStub(id) {
+export async function readStub(id) {
   const tx = new TransactionBuilder(new Account('GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF', '0'), {
     fee: '100',
     networkPassphrase: NET,
@@ -102,8 +103,9 @@ async function readStub(id) {
   const s = scValToNative(r.result.retval);
   return { ...s, keys: s.keys.map(hex) };
 }
-const place = (stub, s) => ({ contract: CONTRACT, networkPassphrase: NET, stub, nonce: s.nonce });
-const sign = (ask, s) => approve(ask, { keys: s.keys, passkeys: load().creds ?? [] });
+export const place = (stub, s) => ({ contract: CONTRACT, networkPassphrase: NET, stub, nonce: s.nonce });
+export const sign = (ask, s) =>
+  approve(ask, { keys: s.keys, passkeys: [...(load().creds ?? []), ...read('backstub-keys', [])] });
 const usdc = a => a?.balances.find(b => b.asset_code === 'USDC' && b.asset_issuer === USDC.issuer)?.balance;
 
 // Refunds on their way to an exchange. Each has a one-time account whose key is
@@ -114,11 +116,13 @@ const trips = () => read(TK, []);
 const saveTrip = t => localStorage.setItem(TK, JSON.stringify([...trips().filter(x => x.key !== t.key), t]));
 const dropTrip = t => localStorage.setItem(TK, JSON.stringify(trips().filter(x => x.key !== t.key)));
 
-const PAIDLOG = p => ['Paid from an exchange account', 0, p.hash];
-const live = {
+const PAIDLOG = p => ['Paid from an exchange', '120.00', p.hash];
+export const live = {
   keep: page => cur && save({ page }),
   forget: startAfresh,
-  link: () => `${location.origin}${location.pathname}?stub=${cur}`,
+  id: () => cur,
+  /** Whether this browser opened the stub in the demo. */
+  known: id => !!read(STUBS, {})[id]?.page,
 
   /** What this page should show: the stub in the address, or the last one used here. */
   async resume() {
@@ -129,7 +133,7 @@ const live = {
       const { paid } = load();
       return paid && { bought: 1, payer: paid.from, log: [PAIDLOG(paid)] };
     }
-    if (!/^[0-9a-f]{64}$/.test(id)) throw new Error('That stub link is broken. Copy it again.');
+    if (!live.known(id)) return;
     let news;
     try {
       news = await live.look(id);
@@ -138,7 +142,7 @@ const live = {
       if (e.gone && !asked) return;
       if (e.gone || !read(STUBS, {})[id]?.page) throw e;
     }
-    use(id);
+    use(id, true);
     return { ...load().page, ...news };
   },
 
@@ -147,27 +151,16 @@ const live = {
     s ??= await readStub(id);
     const page = read(STUBS, {})[id]?.page,
       cents = n => Number(n / 100000n);
-    const at = { pass: 1, ref: cents(s.refunded), got: cents(s.collected), two: s.keys.length > 1 ? 1 : 0 };
-    if (!page) {
-      return {
-        ...at,
-        linked: 1,
-        go: 1,
-        log: [
-          ['Opened from a stub link', 0, ''],
-          ...(at.ref ? [[`Refunded ${(at.ref / 100).toFixed(2)} to the stub`, 0, '']] : []),
-        ],
-        done: [(at.got / 100).toFixed(2)],
-      };
-    }
+    const at = { pass: 1, ref: cents(s.refunded), got: cents(s.collected) };
+    if (!page) return at;
     // Collected, but still on its way to the exchange: leave it to be finished.
     if (trips().some(t => t.stub === id && !t.done)) at.got = page.got;
     const log = [...page.log];
     if (at.ref > page.ref) {
       at.go = at.came = 1;
-      log.push([`Refunded ${((at.ref - page.ref) / 100).toFixed(2)} to the stub`, 0, '']);
+      log.push(['Refunded to the stub', ((at.ref - page.ref) / 100).toFixed(2), '']);
     }
-    if (at.ref < page.ref) log.push(['The shop took it back after 90 days', 0, '']);
+    if (at.ref < page.ref) log.push(['Taken back after 90 days', '', '']);
     if (at.got > page.got) {
       const t = read(STUBS, {})[id].trip,
         way = t?.sent?.[0] ?? (t?.hash && { ...t, memo: '' });
@@ -175,7 +168,7 @@ const live = {
         ((at.got - page.got) / 100).toFixed(2),
         ...(way ? [way.addr.slice(0, 6) + '…' + way.addr.slice(-6), way.memo, way.hash] : []),
       ];
-      log.push([`Buyer collected ${at.done[0]}`, 0, '']);
+      log.push(['Collected by Maya', at.done[0], '']);
     }
     return { ...at, log };
   },
@@ -233,52 +226,16 @@ const live = {
         throw new Error('Another tab already saved the stub for this payment. Reload the page to see it.');
       if (s.keys.join() !== creds[0].key || s.paid !== PAID)
         throw new Error('The shop opened the wrong stub. Don’t use it.');
-      use(stub);
+      use(stub, true);
       save({ creds, opened: r.hash });
       localStorage.removeItem(DRAFT);
     }
     return { hash: load().opened };
   },
 
-  /** A second device, approved by the first, so losing one doesn't matter. */
-  async spare(say) {
-    const { creds = [] } = load(),
-      stub = cur;
-    let extra = load().extra;
-    if (!extra) {
-      say('Pick your other device.');
-      extra = await createPasskey({ name: 'Lumen Goods, order 1042 (spare)', known: creds });
-      save({ extra });
-    }
-    const s = await readStub(stub);
-    if (!s.keys.includes(extra.key)) {
-      say('Now approve it with the first one.');
-      const sig = await sign(await addKeyMessage({ ...place(stub, s), key: extra.key }), s);
-      say('Adding it on Stellar…');
-      const { hash } = await post('addKey', { id: stub, key: extra.key, sig });
-      save({ creds: [...creds, extra], extra: null });
-      return { hash };
-    }
-    save({ creds: [...creds, extra], extra: null });
-    return {};
-  },
-
   /** `had` is what the stub held before, so asking twice can't pay twice. */
   refund: (cents, had) =>
     post('refund', { id: cur, amount: String(BigInt(cents) * 100000n), had: String(BigInt(had) * 100000n) }),
-  /** Asks this browser to show a notification when the stub gets a refund. */
-  async bell() {
-    const { push } = await config();
-    if ((await Notification.requestPermission()) !== 'granted')
-      throw new Error('Notifications are off for this site. You can turn them on in your browser’s settings.');
-    await navigator.serviceWorker.register('sw.js');
-    const { pushManager } = await navigator.serviceWorker.ready;
-    const s = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: push }).catch(() => {
-      throw new Error('This browser couldn’t turn on notifications. The page still shows the refund when you open it.');
-    });
-    const { endpoint, keys } = s.toJSON();
-    await post('watch', { id: cur, endpoint, ...keys });
-  },
   attack: kind => post('attack', { id: cur, kind }),
 
   /** Checks the destination before anyone is asked to approve anything, and says what is on the stub now. */
@@ -332,7 +289,7 @@ const live = {
     if (!hop) {
       const trip = { stub, addr, base: String(s.collected), amount: String(left), at: Date.now() };
       save({ trip });
-      say('Collecting from the stub…');
+      say('Collecting from the stub…', 1);
       try {
         const { hash } = await post('collect', { id: stub, to, amount: String(left), sig });
         save({ trip: { ...trip, hash } });
@@ -357,13 +314,13 @@ const live = {
     };
     saveTrip(t);
     save({ trip: t });
-    say('Step 1 of 2: leaving the stub…');
+    say('Step 1 of 2: leaving the stub…', 1);
     let waiting = true;
     (async () => {
       while (waiting) {
         await new Promise(r => setTimeout(r, 1200));
         if (units(await acct(to).catch(() => null)) >= left && waiting)
-          return say('Step 2 of 2: arriving at the exchange…');
+          return say('Step 2 of 2: arriving at the exchange…', 2);
       }
     })();
     try {
@@ -383,7 +340,7 @@ const live = {
   },
 
   async finish(t, { addr, memo }, c, say) {
-    say('Sending it with your memo…');
+    say('Sending it with your memo…', 2);
     const hop = Keypair.fromSecret(t.key);
     // Whatever a stranger put on that account, it only counts once the stub has paid.
     if (!paidOut(t, await readStub(t.stub))) throw new Error('The stub hasn’t paid out yet. Try again.');
@@ -535,5 +492,3 @@ function next(hop, account, { addr, memo, amount }, c, before = []) {
     at: Date.now(),
   };
 }
-
-self.liveReady(live);

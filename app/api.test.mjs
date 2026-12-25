@@ -3,6 +3,10 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import * as S from '@stellar/stellar-sdk';
+import fs from 'node:fs';
+import { askMessage } from './sdk/buyer.mjs';
+
+const { contract } = JSON.parse(fs.readFileSync(new URL('./contract.json', import.meta.url)));
 
 const NET = S.Networks.TESTNET;
 const USDC = new S.Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
@@ -238,4 +242,191 @@ test('all three attacks are refused by the contract', async () => {
       [true, '#4'],
     ],
   );
+});
+
+test('another app’s stub can use the relay, but only that app refunds it', { timeout: 120000 }, async () => {
+  const { testPayment, testSeller } = await import('./testing.mjs'),
+    { backstub } = await import('./sdk/index.mjs');
+  const seller = await testSeller(),
+    payment = await testPayment(seller.publicKey(), '5'),
+    app = backstub({ contract, shop: seller }),
+    k = key();
+  assert.equal(await app.received({ payment, asset: USDC }), 5_0000000n);
+  const stranger = backstub({ contract, shop: S.Keypair.random() });
+  assert.equal(await stranger.received({ payment, asset: USDC }), 0n);
+
+  // The desk's link: the first device gets it, and only the seller's own stub can be put on it.
+  const token = crypto.randomBytes(16).toString('hex');
+  assert.equal((await post('offered', { token })).status, 404);
+  assert.equal((await post('offer', { token, name: 'Order 7', by: seller.publicKey() })).status, 200);
+  assert.equal((await post('offer', { token, name: 'Order 8', by: seller.publicKey() })).status, 409);
+  assert.equal((await post('ready', { token, id })).status, 422);
+  assert.equal((await post('accept', { token, key: k })).status, 200);
+  assert.equal((await post('accept', { token, key: k })).status, 200);
+  assert.equal((await post('accept', { token, key: key() })).status, 409);
+  const { stub } = await app.open({ order: payment, paid: 5_0000000n, key: k });
+  assert.equal(await app.stubId(payment), stub);
+  assert.equal((await post('ready', { token, id })).status, 422);
+  assert.equal((await post('ready', { token, id: stub })).status, 200);
+  assert.equal((await post('offered', { token })).stub, stub);
+
+  assert.match((await post('refund', { id: stub, amount: '10000000', had: '0' })).error, /another shop/);
+  await app.refund({ stub, amount: 1_0000000n, refunded: 0n });
+  const r = await fetch(url + 'refunded', { method: 'POST', body: JSON.stringify({ id: stub }) });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('access-control-allow-origin'), '*');
+  const other = await fetch(url + 'config', { method: 'POST', body: '{}' });
+  assert.equal(other.headers.get('access-control-allow-origin'), null);
+});
+
+test(
+  'only the buyer can ask for a refund, and only the seller can read and answer it',
+  { timeout: 180000 },
+  async () => {
+    const { testPayment, testSeller } = await import('./testing.mjs'),
+      { backstub } = await import('./sdk/index.mjs');
+    const site = new URL(url).origin,
+      seller = await testSeller(),
+      app = backstub({ contract, shop: seller, site });
+    // A passkey made of plain code.
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const { x, y } = publicKey.export({ format: 'jwk' }),
+      k = '04' + Buffer.from(x, 'base64url').toString('hex') + Buffer.from(y, 'base64url').toString('hex');
+    const approve = challenge => {
+      const client = Buffer.from(
+          JSON.stringify({ type: 'webauthn.get', challenge: Buffer.from(challenge).toString('base64url') }),
+        ),
+        auth = Buffer.concat([crypto.randomBytes(32), Buffer.from([5, 0, 0, 0, 0])]);
+      const sig = crypto.sign('sha256', Buffer.concat([auth, crypto.createHash('sha256').update(client).digest()]), {
+        key: privateKey,
+        dsaEncoding: 'ieee-p1363',
+      });
+      return { key: 0, auth: auth.toString('hex'), client: client.toString('hex'), sig: sig.toString('hex') };
+    };
+    const payment = await testPayment(seller.publicKey(), '5');
+    const { stub } = await app.open({ order: payment, paid: 5_0000000n, key: k });
+    const token = 'ab'.repeat(16);
+    const ask = async (what, change = {}) => {
+      const said = {
+        amount: '20000000',
+        reason: 'wrong',
+        note: 'It’s cracked.',
+        name: 'Kettle',
+        at: Date.now(),
+        ...what,
+      };
+      const sig = approve(
+        await askMessage({ contract, networkPassphrase: NET, stub, nonce: (await app.read(stub)).nonce, ...said }),
+      );
+      return post('ask', { id: stub, token, sig, ...said, ...change });
+    };
+    assert.equal((await ask({}, { amount: '30000000' })).status, 422, 'another amount than was approved');
+    assert.equal((await ask({}, { note: 'Send it to me' })).status, 422, 'other words than were approved');
+    assert.equal((await ask({ amount: '60000000' })).status, 422, 'more than was paid');
+    assert.equal((await ask({ reason: 'x' })).status, 400);
+    assert.equal((await ask({ at: Date.now() - 36e5 })).status, 422, 'an old one, sent again');
+    assert.equal((await post('asked', { id: stub })).state, 'none');
+    const at = Date.now();
+    assert.equal((await ask({ at })).status, 200);
+    assert.equal((await ask({ at })).status, 409, 'the same one twice');
+
+    // Anyone may see that there is a request, but not what it says.
+    assert.deepEqual(await post('asked', { id: stub }), { status: 200, state: 'open' });
+    assert.equal((await post('asked', { id: stub, token })).note, 'It’s cracked.');
+    assert.equal((await post('requests', { by: seller.publicKey() })).status, 401);
+    const stranger = S.Keypair.random(),
+      theirs = await backstub({ contract, shop: stranger, site }).pass();
+    assert.equal((await post('requests', { by: seller.publicKey(), ...theirs })).status, 401);
+    assert.equal((await post('decline', { by: stranger.publicKey(), ...theirs, id: stub })).status, 422);
+
+    const { requests, total } = await app.requests();
+    assert.deepEqual(total, { open: 1, refunded: 0, declined: 0 });
+    assert.deepEqual(
+      [requests[0].stub, requests[0].amount, requests[0].reason, requests[0].note, requests[0].token],
+      [stub, 2_0000000n, 'wrong', 'It’s cracked.', undefined],
+    );
+    await app.decline({ stub, answer: 'Send us a photo.' });
+    await assert.rejects(app.decline({ stub, answer: 'Again' }), /isn’t open/);
+    assert.equal((await post('asked', { id: stub, token })).answer, 'Send us a photo.');
+    assert.equal((await post('asked', { id: stub })).answer, undefined);
+
+    // They ask again, take it back, and ask once more. Then a refund closes it.
+    assert.equal((await ask()).status, 200);
+    assert.equal((await ask({ amount: '0', reason: '', note: '' })).status, 200);
+    assert.equal((await app.requests()).requests.length, 0);
+    assert.equal((await ask()).status, 200);
+    await app.refund({ stub, amount: 2_0000000n, refunded: 0n });
+    assert.equal((await post('refunded', { id: stub })).status, 200);
+    const after = await app.requests({ state: 'refunded' });
+    assert.deepEqual([after.total.open, after.requests[0].stub], [0, stub]);
+    assert.equal((await ask({ amount: '40000000' })).status, 422, 'only what is left');
+  },
+);
+
+test('a payment link: who paid, who saved it, and one reminder a day', async () => {
+  const token = crypto.randomBytes(16).toString('hex'),
+    by = S.Keypair.random().publicKey();
+  const offer = { token, name: 'Order 9', by, asks: '200000000' };
+  assert.equal((await post('offer', { ...offer, memo: 'hello' })).status, 400);
+  assert.equal((await post('offer', { ...offer, memo: '12345678' })).status, 200);
+  assert.equal((await post('nudge', { token })).status, 409, 'nobody has saved it');
+  await post('accept', { token, key: key() });
+  const { asks, memo, saved } = await post('offered', { token });
+  assert.deepEqual([asks, memo], ['200000000', '12345678']);
+  assert.ok(Date.now() - saved < 60000);
+  const { nudged } = await post('nudge', { token });
+  assert.equal((await post('nudge', { token })).nudged, nudged);
+});
+
+test('a seller’s orders follow their account, and nobody else can read or change them', async () => {
+  const { backstub } = await import('./sdk/index.mjs');
+  const site = new URL(url).origin,
+    shop = S.Keypair.random(),
+    app = backstub({ contract, shop, site });
+  const o = n => ({ token: crypto.randomBytes(16).toString('hex'), name: 'Order ' + n, at: n, rev: 5 });
+  const [a, b] = [o(1), o(2)];
+  assert.equal((await post('orders', { by: shop.publicKey(), put: [a] })).status, 401);
+  await app.post('orders', { put: [a, b] });
+  // An older copy, from a browser that was left open, doesn't win.
+  await app.post('orders', { put: [{ ...a, name: 'Old', rev: 4 }] });
+  await app.post('orders', { put: [{ ...b, name: 'New', rev: 6 }] });
+  const { orders } = await app.post('orders', {});
+  assert.deepEqual(
+    orders.map(x => x.name),
+    ['New', 'Order 1'],
+  );
+  await assert.rejects(app.post('orders', { put: [{ token: 'x' }] }));
+  const other = backstub({ contract, shop: S.Keypair.random(), site });
+  assert.deepEqual((await other.post('orders', {})).orders, []);
+});
+
+test('a buyer with a week left hears about it once', { skip: !!process.env.BACKSTUB_URL }, async () => {
+  const { remind } = await import('./shop.mjs');
+  const mine = (await post('open', { key: key(), ...(await pay()) })).id,
+    real = globalThis.fetch;
+  let rung = 0;
+  globalThis.fetch = (u, o) =>
+    String(u?.url ?? u).startsWith('https://fcm.googleapis.com/')
+      ? (rung++, Promise.resolve(new Response('', { status: 201 })))
+      : real(u, o);
+  try {
+    const device = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/test',
+      p256dh: Buffer.from(key(), 'hex').toString('base64url'),
+      auth: crypto.randomBytes(16).toString('base64url'),
+    };
+    assert.equal((await post('watch', { id: mine, ...device })).status, 200);
+    assert.ok((await post('refund', { id: mine, amount: '10000000', had: '0' })).hash);
+    for (let n = 0; !rung && n < 20; n++) await new Promise(r => setTimeout(r, 500));
+    assert.equal(rung, 1, 'the refund itself');
+    const day = 864e5;
+    await remind(Date.now() + 80 * day);
+    assert.equal(rung, 1, 'too early');
+    await remind(Date.now() + 84 * day);
+    assert.equal(rung, 2);
+    await remind(Date.now() + 85 * day);
+    assert.equal(rung, 2, 'only once');
+  } finally {
+    globalThis.fetch = real;
+  }
 });

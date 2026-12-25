@@ -1,0 +1,386 @@
+/* A phone shows the stub above a sheet. A wider screen puts them side by side. */
+main {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+main header {
+  padding: 18px 28px 0;
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+main header > a:last-child:not(.logo) {
+  font-weight: 500;
+  font-size: 16px;
+  text-decoration: none;
+  padding: 10px 0;
+}
+.paper {
+  width: 100%;
+  max-width: 412px;
+  margin: 0 auto;
+  padding: 24px 28px 30px;
+}
+.in2,
+.hd {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.hd {
+  gap: 10px;
+}
+.hd .p {
+  font-size: 17px;
+}
+.acts > .ln-b {
+  align-self: center;
+  margin-bottom: -12px;
+}
+.askamt {
+  background: #fff;
+  border-radius: 20px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.askamt input {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-weight: 600;
+  font-size: 46px;
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  border-radius: 6px;
+}
+.askamt > span {
+  padding-bottom: 6px;
+  white-space: nowrap;
+}
+.cp > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.cp > div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.cp span span {
+  display: block;
+}
+.cp .v {
+  font-weight: 600;
+  font-size: 18px;
+}
+.dv li,
+.st li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.dv li > .i {
+  color: var(--act);
+  width: 22px;
+  stroke-width: 2.2;
+}
+.st li {
+  font-size: 17px;
+}
+.st i {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex: none;
+  border: 2px solid var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.st .was i {
+  background: var(--act);
+  border: 0;
+  color: #fff;
+}
+.st .was .i {
+  width: 16px;
+  stroke-width: 2.6;
+}
+.st .now {
+  font-weight: 600;
+}
+.st .now i {
+  border: 4px solid var(--tint);
+  border-top-color: var(--act);
+  animation: spin 0.9s linear infinite;
+}
+.st .next {
+  color: var(--mute);
+}
+.note {
+  background: var(--card);
+  padding: 0 24px 26px;
+}
+.note header {
+  padding-inline: 0;
+}
+.mid2 {
+  margin: auto 0;
+  padding: 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mid2 .p {
+  font-size: 17px;
+}
+.sq2 {
+  width: 64px;
+  height: 64px;
+  border-radius: 22px;
+  background: var(--tint);
+  color: var(--act);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.sq2 .i {
+  width: 30px;
+  height: 30px;
+}
+.list {
+  background: var(--card);
+  padding-bottom: 20px;
+}
+.list > div {
+  padding: 20px 12px 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.list .hd {
+  padding: 0 16px;
+}
+.list li a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  text-decoration: none;
+  color: var(--ink);
+}
+.list li a:hover {
+  background: var(--soft);
+}
+.list b {
+  display: block;
+  font-weight: 600;
+  font-size: 17px;
+}
+.list .hot a {
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(30 24 10 / 0.08);
+}
+.list .hot .gr span {
+  color: var(--act);
+  font-weight: 500;
+}
+.list .r {
+  text-align: right;
+  font-size: 14px;
+  color: var(--mute);
+}
+.list .r b {
+  color: var(--ink);
+}
+.list .i {
+  width: 18px;
+  color: var(--mute);
+}
+@media (max-width: 860px) {
+  .hero {
+    background: var(--act);
+  }
+  .hero header {
+    color: #fff;
+  }
+  .hero header a:hover {
+    color: #fff;
+  }
+  .hero .paper {
+    margin-block: auto;
+  }
+  .hero > section {
+    background: var(--card);
+    border-radius: 30px 30px 0 0;
+    padding: 32px 24px 26px;
+  }
+  .hero > section > .in2 {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  .step {
+    background: var(--card);
+  }
+  .step header,
+  .step .paper {
+    display: none;
+  }
+  .step > section {
+    flex: 1;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 16px 20px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .step .in2 {
+    flex: 1;
+  }
+  .step .in2 > .acts:last-child {
+    margin-top: auto;
+  }
+}
+@media (min-width: 861px) {
+  .hero,
+  .step {
+    display: grid;
+    grid-template: 76px minmax(560px, 1fr) / 1.15fr 1fr;
+    padding: 0 28px 28px;
+  }
+  .hero header,
+  .step header {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+  .logo svg {
+    width: 70px;
+  }
+  .hero .paper,
+  .step .paper {
+    grid-area: 2 / 2;
+    max-width: none;
+    background: var(--act);
+    border-radius: 0 28px 28px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+  }
+  .paper > .rc {
+    width: 100%;
+    max-width: 356px;
+  }
+  .hero > section,
+  .step > section {
+    grid-area: 2 / 1;
+    background: var(--card);
+    border-radius: 28px 0 0 28px;
+    padding: 24px clamp(22px, 4vw, 52px);
+    display: flex;
+    flex-direction: column;
+  }
+  .in2 {
+    margin: auto 0;
+    max-width: 520px;
+    padding: 12px 0;
+  }
+  .hero h1 {
+    font-size: 52px;
+  }
+  .step h1 {
+    font-size: 44px;
+  }
+  .hd .p {
+    font-size: 18px;
+  }
+  .in2 .acts {
+    max-width: 340px;
+  }
+  .in2 .acts > .ln-b {
+    align-self: flex-start;
+  }
+  .in2 .acts .mid {
+    text-align: left;
+  }
+  .two {
+    flex-direction: row;
+  }
+  .note {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    padding: 0 28px 28px;
+    background: var(--bg);
+  }
+  .note .mid2 {
+    margin: 0;
+    padding: 18vh 40px 24px;
+    background: var(--card);
+    border-radius: 28px 28px 0 0;
+    align-items: center;
+    text-align: center;
+  }
+  .note .mid2 .p {
+    max-width: 44ch;
+  }
+  .note .mid2 h1 {
+    font-size: 40px;
+  }
+  .note header {
+    min-height: 76px;
+    padding: 0;
+  }
+  .note .acts {
+    background: var(--card);
+    border-radius: 0 0 28px 28px;
+    align-items: center;
+  }
+  .note .acts .b {
+    min-width: 280px;
+  }
+  .list {
+    background: var(--bg);
+    padding: 0 28px 28px;
+  }
+  .list header {
+    min-height: 76px;
+    padding: 0;
+  }
+  .list > div {
+    background: var(--card);
+    border-radius: 28px;
+    padding: 32px max(28px, calc(50% - 320px)) 20px;
+  }
+  .list h1 {
+    font-size: 44px;
+  }
+}
+@media (min-width: 861px) and (max-height: 860px) {
+  .step h1 {
+    font-size: 36px;
+  }
+  .step .in2 {
+    gap: 16px;
+  }
+  .step .rv > div {
+    padding: 11px 0;
+  }
+  .step .bk {
+    margin-bottom: 6px;
+  }
+}

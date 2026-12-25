@@ -12,6 +12,7 @@
   "exports": {
     ".": "./index.mjs",
     "./buyer": "./buyer.mjs",
+    "./checkout": "./checkout.mjs",
     "./contract": "./contract.mjs",
     "./exchange": "./exchange.mjs"
   },
