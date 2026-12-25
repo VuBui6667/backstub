@@ -84,13 +84,14 @@ of your own.
 
 ```sh
 cd app
-npx wrangler secret put BACKSTUB_SEED --cwd worker   # 32 or more random characters
-npm run deploy
+npm install
+npx wrangler login   # once
+npm run launch
 ```
 
-The server makes and funds its test accounts from that seed. Start it once on your computer
-with `BACKSTUB_SEED` set before the first deploy, because making the accounts takes more
-requests than Cloudflare allows in one call.
+`npm run launch` makes a random seed in `app/.seed`, funds the test accounts that come from
+it, stores the seed as a secret on Cloudflare and puts both parts online. After that,
+`npm run deploy` is enough for a change.
 
 ## Use it from a shop
 

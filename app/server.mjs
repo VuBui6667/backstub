@@ -12,7 +12,7 @@ export const server = http.createServer(async (q, r) => {
   const url = new URL(q.url, 'http://localhost'), file = q.method === 'GET' && Object.hasOwn(files, url.pathname) && files[url.pathname];
   if (file) return r.writeHead(200, { 'content-type': file[1], 'cache-control': 'no-cache' }).end(fs.readFileSync(at('pages/site/' + file[0])));
   let body = '';
-  for await (const c of q) if ((body += c).length > 20000) break;
+  for await (const c of q) if (body.length <= 20000) body += c; // read to the end, or the caller gets no answer
   const a = await answer(new Request(url, { method: q.method, body: body || undefined }), q.socket.remoteAddress);
   r.writeHead(a.status, Object.fromEntries(a.headers)).end(await a.text());
 });
