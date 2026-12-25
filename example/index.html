@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Kettle Club, an example app that uses Backstub</title>
+    <title>Side B, an example app that uses Backstub</title>
     <meta
       name="description"
       content="A made-up app on another website that saves and refunds Backstub stubs, with the code it runs."
     />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffc83d'/%3E%3Cpath d='M9 14a7 7 0 0 1 14 0' fill='none' stroke='%230c4a38' stroke-width='2.4'/%3E%3Cpath d='M10 15h12c3 3 4 6 3 9H9c-.6-2-.4-3.600.2-5L4.500 15.500 6 14l4 3Z' fill='%230c4a38'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff6a3d'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%232b0f3a'/%3E%3Ccircle cx='16' cy='16' r='3.600' fill='%23ffc9dc'/%3E%3C/svg%3E"
     />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -20,12 +20,12 @@
     <style>
       :root {
         color-scheme: light;
-        --green: #0c4a38;
-        --deep: #0b2a21;
-        --yellow: #ffc83d;
-        --ink: #10231c;
-        --mute: #56675f;
-        --line: #dfe7e2;
+        --main: #2b0f3a;
+        --deep: #1f0b2b;
+        --hot: #ff6a3d;
+        --ink: #210c2d;
+        --mute: #685a70;
+        --line: #e8e1ec;
         --mono: 'Geist Mono', ui-monospace, Menlo, monospace;
       }
       * {
@@ -66,11 +66,11 @@
         font-size: 24px;
         font-weight: 700;
         letter-spacing: -0.03em;
-        color: var(--green);
+        color: var(--main);
         white-space: nowrap;
       }
       a {
-        color: var(--green);
+        color: var(--main);
         text-underline-offset: 3px;
       }
       main {
@@ -92,8 +92,8 @@
         position: relative;
         overflow: hidden;
         padding: 28px;
-        background: var(--yellow);
-        color: var(--green);
+        background: var(--hot);
+        color: var(--main);
         display: flex;
         flex-direction: column;
       }
@@ -141,7 +141,7 @@
         background: var(--line);
       }
       li.done::before {
-        background: var(--green);
+        background: var(--main);
       }
       li:last-child::before {
         display: none;
@@ -158,14 +158,14 @@
         font-size: 14px;
         font-weight: 600;
         color: var(--mute);
-        background: #edf2ef;
+        background: #f3eef6;
       }
       .now .n {
-        background: var(--yellow);
-        color: var(--green);
+        background: var(--hot);
+        color: var(--main);
       }
       .done .n {
-        background: var(--green);
+        background: var(--main);
         color: #fff;
       }
       h3 {
@@ -190,7 +190,7 @@
         color: var(--ink);
       }
       .t:hover {
-        color: var(--green);
+        color: var(--main);
         text-decoration: underline;
         text-underline-offset: 4px;
       }
@@ -211,7 +211,7 @@
         padding: 13px 22px;
         border: 0;
         border-radius: 99px;
-        background: var(--green);
+        background: var(--main);
         color: #fff;
         font: inherit;
         font-size: 17px;
@@ -220,7 +220,7 @@
         cursor: pointer;
       }
       .go:hover:not(:disabled) {
-        background: #0f5c46;
+        background: #46205b;
       }
       .go:disabled {
         cursor: default;
@@ -239,7 +239,7 @@
         }
       }
       :focus-visible {
-        outline: 3px solid #e09b00;
+        outline: 3px solid #b79bff;
         outline-offset: 3px;
         border-radius: 8px;
       }
@@ -249,7 +249,7 @@
       .code {
         padding: 28px;
         background: var(--deep);
-        color: #dcebe4;
+        color: #eee3f5;
       }
       .code h2 {
         font-size: 20px;
@@ -260,20 +260,20 @@
         margin: 26px 0 10px;
         font-size: 15px;
         font-weight: 500;
-        color: #9db8ad;
+        color: #b9a5c6;
       }
       pre {
         font: 13.5px/1.7 var(--mono);
         overflow-x: auto;
       }
       .k {
-        color: #ffc83d;
+        color: #ff9a78;
       }
       .s {
-        color: #8fe0b8;
+        color: #ffc9dc;
       }
       .c {
-        color: #8ba89c;
+        color: #a792b5;
       }
       @media (max-width: 1080px) {
         main {
@@ -319,9 +319,14 @@
           padding: 22px;
         }
         .item svg {
-          right: -14px;
-          width: 220px;
+          right: 4px;
+          width: 200px;
           height: 168px;
+        }
+        .item p {
+          margin-top: 10px;
+          font-size: 17px;
+          line-height: 1.3;
         }
         .order,
         .code {
@@ -343,108 +348,74 @@
       <header>
         <div class="brand">
           <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="9" fill="#ffc83d" />
-            <path d="M9.500 14.500a6.500 6.500 0 0 1 13 0" fill="none" stroke="#0c4a38" stroke-width="2.200" />
-            <path d="M10 15h12c3 3 4 6 3 9H9c-.6-2-.4-3.600.2-5L4.500 15.500 6 14l4 3Z" fill="#0c4a38" />
+            <rect width="32" height="32" rx="9" fill="#ff6a3d" />
+            <circle cx="16" cy="16" r="10" fill="#2b0f3a" />
+            <circle cx="16" cy="16" r="3.600" fill="#ffc9dc" />
           </svg>
-          Kettle Club
+          Side B
         </div>
         <span>A made-up app, on Stellar’s test network</span>
         <a href="https://github.com/VuBui6667/backstub/tree/main/app/sdk">Add this to your app</a>
       </header>
       <main>
         <section class="item">
-          <h1>The Club<br />kettle</h1>
-          <p>20.00 USDC</p>
-          <svg viewBox="0 0 400 380" preserveAspectRatio="xMidYMax meet" role="img" aria-label="A green enamel kettle">
+          <h1>Slow<br />Tides</h1>
+          <p>Vinyl LP<br />20.00 USDC</p>
+          <svg
+            viewBox="0 0 400 350"
+            preserveAspectRatio="xMidYMid meet"
+            role="img"
+            aria-label="A vinyl record halfway out of its sleeve"
+          >
             <defs>
-              <linearGradient id="b" x2="1" y2=".25">
-                <stop stop-color="#1b7a5d" />
-                <stop offset=".42" stop-color="#0f5b45" />
-                <stop offset="1" stop-color="#083527" />
+              <clipPath id="cv"><rect x="24" y="60" width="256" height="256" rx="5" /></clipPath>
+              <linearGradient id="sh" x2="1" y2="1">
+                <stop stop-color="#fff" stop-opacity=".3" />
+                <stop offset=".5" stop-color="#fff" stop-opacity="0" />
               </linearGradient>
-              <linearGradient id="l" x2="1">
-                <stop stop-color="#23896a" />
-                <stop offset="1" stop-color="#0a4030" />
-              </linearGradient>
-              <linearGradient id="h" x2="0" y2="1">
-                <stop stop-color="#c98a4b" />
-                <stop offset="1" stop-color="#8d5426" />
-              </linearGradient>
-              <linearGradient id="m" x2="1">
-                <stop stop-color="#f7f3e8" />
-                <stop offset="1" stop-color="#b9b5a6" />
-              </linearGradient>
+              <filter id="bl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9" /></filter>
             </defs>
-            <ellipse cx="216" cy="346" rx="158" ry="15" fill="#b57e00" opacity=".38" />
-            <!-- handle -->
-            <path d="M118 178C106 74 154 38 214 38s108 36 96 140" fill="none" stroke="url(#m)" stroke-width="9" />
-            <path
-              d="M150 62c18-17 39-24 64-24s46 7 64 24"
-              fill="none"
-              stroke="url(#h)"
-              stroke-width="25"
-              stroke-linecap="round"
-            />
-            <path
-              d="M156 56c17-14 35-20 58-20"
-              fill="none"
-              stroke="#f0bd85"
-              stroke-width="4"
-              stroke-linecap="round"
-              opacity=".8"
-            />
-            <!-- spout -->
-            <path
-              d="M112 292C76 274 70 226 48 190l-22-14c-5-4-3-11 4-13l40-9c8-2 13 1 16 8 11 26 24 44 50 54Z"
-              fill="url(#b)"
-            />
-            <path d="M24 172c-4-4-1-8 5-10l42-9c7-1 11 1 14 5l-56 17Z" fill="#062a1f" />
-            <path
-              d="M62 188c12 21 16 44 27 62"
-              fill="none"
-              stroke="#5fc09d"
-              stroke-width="6"
-              stroke-linecap="round"
-              opacity=".55"
-            />
-            <!-- body -->
-            <path
-              d="M126 170h176c40 34 62 86 58 140-1 20-13 32-34 32H102c-21 0-33-12-34-32-4-54 18-106 58-140Z"
-              fill="url(#b)"
-            />
-            <path d="M69 318c3 16 14 24 33 24h224c19 0 30-8 33-24Z" fill="#052219" opacity=".5" />
-            <path
-              d="M128 196c-22 24-34 56-35 88"
-              fill="none"
-              stroke="#7fd4b4"
-              stroke-width="13"
-              stroke-linecap="round"
-              opacity=".6"
-            />
-            <!-- lid -->
-            <path d="M126 172c6-32 42-50 88-50s82 18 88 50Z" fill="url(#l)" />
-            <rect x="118" y="165" width="192" height="13" rx="6.500" fill="url(#m)" />
-            <path
-              d="M152 152c10-10 25-16 42-18"
-              fill="none"
-              stroke="#9fe3c8"
-              stroke-width="6"
-              stroke-linecap="round"
-              opacity=".6"
-            />
-            <circle cx="214" cy="110" r="16" fill="url(#h)" />
-            <circle cx="209" cy="104" r="4.500" fill="#f3c794" />
+            <g transform="rotate(-7 200 190)">
+              <rect x="30" y="80" width="256" height="250" rx="8" fill="#7a1f10" opacity=".45" filter="url(#bl)" />
+              <circle cx="272" cy="200" r="118" fill="#7a1f10" opacity=".45" filter="url(#bl)" />
+              <!-- record -->
+              <circle cx="272" cy="190" r="118" fill="#1b0a26" />
+              <g fill="none" stroke="#4a2a5e" stroke-width="1.500">
+                <circle cx="272" cy="190" r="56" />
+                <circle cx="272" cy="190" r="66" />
+                <circle cx="272" cy="190" r="76" />
+                <circle cx="272" cy="190" r="86" />
+                <circle cx="272" cy="190" r="96" />
+                <circle cx="272" cy="190" r="106" />
+              </g>
+              <path d="M272 190 340 94A118 118 0 0 1 375 133Z" fill="#fff" opacity=".13" />
+              <path d="M272 190 340 286A118 118 0 0 0 375 247Z" fill="#fff" opacity=".07" />
+              <circle cx="272" cy="190" r="40" fill="#ffc9dc" />
+              <circle cx="272" cy="190" r="5" fill="#ff6a3d" />
+              <!-- sleeve -->
+              <g clip-path="url(#cv)">
+                <path fill="#ffc9dc" d="M24 60h256v256H24z" />
+                <circle cx="152" cy="178" r="74" fill="#fff3df" />
+                <path fill="#b79bff" d="M24 192c43-30 85-30 128 0s85 30 128 0v124H24Z" />
+                <path fill="#6b3fd1" d="M24 226c43-30 85-30 128 0s85 30 128 0v90H24Z" />
+                <path fill="#ff6a3d" d="M24 260c43-30 85-30 128 0s85 30 128 0v56H24Z" />
+                <path fill="#2b0f3a" d="M24 294c43-30 85-30 128 0s85 30 128 0v22H24Z" />
+                <text x="42" y="97" font-size="25" font-weight="700" letter-spacing="-1" fill="#2b0f3a">
+                  Slow Tides
+                </text>
+                <path fill="url(#sh)" d="M24 60h256v256H24z" />
+              </g>
+            </g>
           </svg>
         </section>
         <section class="order">
           <h2>Your order</h2>
-          <p>Buy the kettle, then get your money back. The code is what each button runs.</p>
+          <p>Buy the record, then get your money back. The code is what each button runs.</p>
           <ol id="a"></ol>
         </section>
         <section class="code" id="c" aria-label="The code for this step"></section>
       </main>
     </div>
-    <script type="module" src="app.js?v=0afe4f306030e147"></script>
+    <script type="module" src="app.js?v=1c5c4fd21c9eff31"></script>
   </body>
 </html>

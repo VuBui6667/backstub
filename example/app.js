@@ -25,15 +25,15 @@ const paid = await stubs.received({
 });`,async run(){let t=await Q5();return rt.payment=await eD(t.publicKey(),"20"),rt.stubs=K5({contract:tD,shop:t,site:xX}),rt.paid=await rt.stubs.received({payment:rt.payment,asset:NC}),`Paid. <a href="${kV+rt.payment}">See it on Stellar</a>`}},{title:"You save a refund stub",text:"Backstub opens in a small window and asks for your fingerprint, face or PIN.",button:"Save a refund stub",browser:`import { saveStub } from 'backstub/checkout';
 
 const { key } = await saveStub({
-  name: 'Kettle', paid,
+  name: 'Slow Tides', paid,
 });`,server:`const { stub } = await stubs.open({
   order: payment, paid, key,
-});`,async run(){rt.key??=(await W5({name:"Kettle, order 77",paid:rt.paid,site:xX})).key;let{stub:t,hash:e}=await rt.stubs.open({order:rt.payment,paid:rt.paid,key:rt.key});return rt.stub=t,`Stub opened. <a href="${kV+e}">See it on Stellar</a>`}},{title:"You ask for a refund",text:"The same small window asks how much and why. Your device signs it.",button:"Ask for a refund",browser:`import { requestRefund } from 'backstub/checkout';
+});`,async run(){rt.key??=(await W5({name:"Slow Tides, order 77",paid:rt.paid,site:xX})).key;let{stub:t,hash:e}=await rt.stubs.open({order:rt.payment,paid:rt.paid,key:rt.key});return rt.stub=t,`Stub opened. <a href="${kV+e}">See it on Stellar</a>`}},{title:"You ask for a refund",text:"The same small window asks how much and why. Your device signs it.",button:"Ask for a refund",browser:`import { requestRefund } from 'backstub/checkout';
 
 await requestRefund({ stub });`,server:`const { requests } = await stubs.requests();
 
 // or say no, and why
-await stubs.decline({ stub, answer });`,async run(){await z5({stub:rt.stub,name:"Kettle, order 77",site:xX});let{requests:t}=await rt.stubs.requests();return rt.asked=t.find(e=>e.stub===rt.stub),`You asked for ${NV(rt.asked.amount)} USDC. ${U4[rt.asked.reason]}.${rt.asked.note?` \u201C${DV(rt.asked.note)}\u201D`:""}`}},{title:"Kettle Club refunds you",text:"Now you\u2019re the seller. You don\u2019t need the buyer\u2019s address.",button:()=>`Refund ${rt.asked?NV(rt.asked.amount):"20.00"} USDC`,server:`import { notifyBuyer } from 'backstub/checkout';
+await stubs.decline({ stub, answer });`,async run(){await z5({stub:rt.stub,name:"Slow Tides, order 77",site:xX});let{requests:t}=await rt.stubs.requests();return rt.asked=t.find(e=>e.stub===rt.stub),`You asked for ${NV(rt.asked.amount)} USDC. ${U4[rt.asked.reason]}.${rt.asked.note?` \u201C${DV(rt.asked.note)}\u201D`:""}`}},{title:"Side B refunds you",text:"Now you\u2019re the seller. You don\u2019t need the buyer\u2019s address.",button:()=>`Refund ${rt.asked?NV(rt.asked.amount):"20.00"} USDC`,server:`import { notifyBuyer } from 'backstub/checkout';
 
 await stubs.refund({
   stub, amount: request.amount, refunded: 0n,
