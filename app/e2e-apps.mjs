@@ -13,6 +13,15 @@ const mode = process.argv[2] ?? 'app',
   shots = process.env.SHOTS;
 const server = process.env.BACKSTUB_URL ? null : (await import('./server.mjs')).server;
 if (server) await new Promise(r => server.listen(0, r));
+// A new server asks Stellar's test network for money first, which can take minutes on a slow day.
+for (let i = 0; server && i < 4; i++)
+  if (
+    await (await import('./shop.mjs')).prepared().then(
+      () => 1,
+      () => 0,
+    )
+  )
+    break;
 const url = process.env.BACKSTUB_URL ?? `http://localhost:${server.address().port}/`;
 const b = await chromium.launch(),
   bad = [],
@@ -33,7 +42,7 @@ async function shot(p, n) {
   }
   await p.setViewportSize(was);
 }
-const h1 = (p, t) => p.locator('h1', { hasText: t }).waitFor({ timeout: 60000 });
+const h1 = (p, t) => p.locator('h1', { hasText: t }).waitFor({ timeout: 120000 });
 const person = () =>
   b.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
 async function device(p) {
@@ -111,7 +120,7 @@ try {
     await p.goto(`${home}?site=${encodeURIComponent(url)}`);
     const step = n => p.locator('li').nth(n);
     await p.locator('.go').click();
-    await step(0).locator('.ok').waitFor({ timeout: 90000 });
+    await step(0).locator('.ok').waitFor({ timeout: 150000 });
     say('paid');
     // A buyer who closes the window can try again.
     let [w] = await Promise.all([p.waitForEvent('popup'), p.locator('.go').click()]);
@@ -129,7 +138,7 @@ try {
     await h1(w, 'Your stub is saved');
     const keys = await phone.keys();
     await closed;
-    await step(1).locator('.ok').waitFor({ timeout: 90000 });
+    await step(1).locator('.ok').waitFor({ timeout: 150000 });
     say('stub saved in Backstub’s window and opened by the app');
     [w] = await Promise.all([p.waitForEvent('popup'), p.locator('.go').click()]);
     const again = await device(w);
@@ -137,10 +146,10 @@ try {
     const gone = w.waitForEvent('close');
     await ask(w, '15', 'It arrived with a dent.');
     await gone;
-    await step(2).locator('.ok', { hasText: '15.00 USDC' }).waitFor({ timeout: 90000 });
+    await step(2).locator('.ok', { hasText: '15.00 USDC' }).waitFor({ timeout: 150000 });
     say('asked for a refund in Backstub’s window, and the app read it');
     await p.locator('.go').click();
-    await step(3).locator('.ok').waitFor({ timeout: 90000 });
+    await step(3).locator('.ok').waitFor({ timeout: 150000 });
     say('refunded');
     await shot(p, 'example');
     const buyer = await ctx.newPage(),
@@ -196,11 +205,11 @@ try {
       p
         .locator(`[data-a="${a}"]${v ? `[data-v="${v}"]` : ''}`)
         .first()
-        .click({ timeout: 40000 });
-    const row = t => p.locator('.or', { hasText: t }).waitFor({ timeout: 60000 });
-    const det = t => p.locator('.det', { hasText: t }).waitFor({ timeout: 90000 });
+        .click({ timeout: 90000 });
+    const row = t => p.locator('.or', { hasText: t }).waitFor({ timeout: 120000 });
+    const det = t => p.locator('.det', { hasText: t }).waitFor({ timeout: 150000 });
     const link = async () => {
-      await p.locator('.dlg', { hasText: 'Send this to your buyer' }).waitFor({ timeout: 40000 });
+      await p.locator('.dlg', { hasText: 'Send this to your buyer' }).waitFor({ timeout: 90000 });
       await shot(p, 'share');
       await p.locator('.dlg [data-a=copy]').click();
       await p.locator('.dlg', { hasText: 'Copied' }).waitFor();
@@ -226,7 +235,7 @@ try {
       await tap('dlg', 'new');
       await tap('dlg', 'paid');
       await tap('testpay');
-      await p.locator('.dlg [data-a=pick][aria-pressed=true]').waitFor({ timeout: 60000 });
+      await p.locator('.dlg [data-a=pick][aria-pressed=true]').waitFor({ timeout: 120000 });
       await p.fill('#name', 'Order 7');
       await shot(p, 'addpaid');
       await tap('add');
@@ -273,7 +282,7 @@ try {
       await p.fill('#amount', '12.50');
       await shot(p, 'refund');
       await tap('pay');
-      await p.locator('.toast', { hasText: 'on the buyer’s stub' }).waitFor({ timeout: 90000 });
+      await p.locator('.toast', { hasText: 'on the buyer’s stub' }).waitFor({ timeout: 150000 });
       say('refunded');
       await collect(buyer, '12.50');
       await tap('view', 'orders');
@@ -292,7 +301,7 @@ try {
         sessionStorage.setItem('backstub-desk', 'test');
       }, secret);
       await two.reload();
-      await two.locator('.or', { hasText: 'Order 7' }).waitFor({ timeout: 40000 });
+      await two.locator('.or', { hasText: 'Order 7' }).waitFor({ timeout: 90000 });
       say('another browser shows the same orders');
     } else {
       await tap('dlg', 'new');
@@ -349,7 +358,7 @@ try {
         say('the second payment went back to the buyer');
         if (approved !== 3) throw new Error('the wallet was asked ' + approved + ' times');
         await buyer.reload();
-        await buyer.locator('a', { hasText: 'another stub for this order' }).click({ timeout: 40000 });
+        await buyer.locator('a', { hasText: 'another stub for this order' }).click({ timeout: 90000 });
         await collect(buyer, '20.00');
         await tap('view', 'requests');
         await h1(p, 'See who’s asking');

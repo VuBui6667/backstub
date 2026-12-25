@@ -17,6 +17,15 @@ const mode = process.argv[2] ?? 'exchange',
 // Set BACKSTUB_URL to test a server that is already running.
 const server = process.env.BACKSTUB_URL ? null : (await import('./server.mjs')).server;
 if (server) await new Promise(r => server.listen(0, r));
+// A new server asks Stellar's test network for money first, which can take minutes on a slow day.
+for (let i = 0; server && i < 4; i++)
+  if (
+    await (await import('./shop.mjs')).prepared().then(
+      () => 1,
+      () => 0,
+    )
+  )
+    break;
 const url = process.env.BACKSTUB_URL ?? `http://localhost:${server.address().port}/`;
 const b = await chromium.launch(mode === 'notify' ? { channel: 'chromium' } : {});
 const bad = [],
@@ -51,8 +60,8 @@ async function person() {
     device,
     ctx,
     shot: n => shots && p.waitForTimeout(500).then(() => p.screenshot({ path: `${shots}/${mode}-${n}.png` })),
-    h1: t => p.locator('h1', { hasText: t }).waitFor({ timeout: 60000 }),
-    tap: s => p.locator(s).click({ timeout: 40000 }),
+    h1: t => p.locator('h1', { hasText: t }).waitFor({ timeout: 120000 }),
+    tap: s => p.locator(s).click({ timeout: 90000 }),
     /** On the stub's own page, where a device without the demo's story lands. */
     async collectThere(to) {
       await this.h1('Your refund is here');
@@ -145,7 +154,7 @@ try {
     await tab.locator('#cta [data-a=reset]').click();
     await tab.locator('[data-a=buy]').click();
     await tab.locator('[data-a=add]').click();
-    await tab.locator('h1', { hasText: 'Maya sent' }).waitFor({ timeout: 60000 });
+    await tab.locator('h1', { hasText: 'Maya sent' }).waitFor({ timeout: 120000 });
     const two = tab.url();
     if (one === two) throw new Error('same stub twice');
     say('second tab, second stub');
@@ -261,7 +270,7 @@ try {
       await other.tap('[data-a=approve]');
       await other.h1('Your money is sent');
       await tap('[data-a=yes]');
-      await p.locator('.sheet .err').waitFor({ timeout: 60000 });
+      await p.locator('.sheet .err').waitFor({ timeout: 120000 });
       const no = await p.locator('.sheet .err').innerText();
       say(mine, 'was slower:', no);
       if (!no.startsWith('Another device collected this refund first'))
@@ -322,7 +331,7 @@ try {
   say('refunded');
   if (phone) {
     await tap('[data-a=rest]');
-    await p.waitForFunction(() => document.getElementById('am').textContent === '120.00', null, { timeout: 60000 });
+    await p.waitForFunction(() => document.getElementById('am').textContent === '120.00', null, { timeout: 120000 });
     say('second half refunded');
   }
   for (const k of ['nv', 'em', 'hi']) await tap(`[data-a=try][data-v=${k}]`);
@@ -396,7 +405,7 @@ try {
       await r.abort();
     });
     await me.collect();
-    await p.locator('.sheet .err').waitFor({ timeout: 60000 });
+    await p.locator('.sheet .err').waitFor({ timeout: 120000 });
     say('dust alone:', await p.locator('.sheet .err').innerText());
     await p.unroute('**/api/collect');
     await tap('[data-a=close]');
@@ -430,7 +439,7 @@ try {
       await r.abort();
     });
     await me.collect();
-    await p.locator('.sheet .err').waitFor({ timeout: 90000 });
+    await p.locator('.sheet .err').waitFor({ timeout: 150000 });
     say('cut off:', await p.locator('.sheet .err').innerText());
     cut = false;
     if (mode === 'rescue') {
@@ -440,7 +449,7 @@ try {
       const left = () =>
         p.evaluate(() => JSON.parse(localStorage.getItem('backstub-trips') ?? '[]').filter(t => !t.done).length);
       say('gave up and restarted; refunds still on the way:', await left());
-      const sent = p.waitForResponse(r => r.url().endsWith('/api/forward'), { timeout: 60000 });
+      const sent = p.waitForResponse(r => r.url().endsWith('/api/forward'), { timeout: 120000 });
       await p.reload();
       say('next visit finishes it:', (await (await sent).json()).hash);
       await p.waitForTimeout(500);
