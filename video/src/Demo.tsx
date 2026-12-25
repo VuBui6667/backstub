@@ -8,9 +8,9 @@ const FPS = 30, LEAD = 8;
 type Cue = { text: string; start: number; end: number; words: [string, number][] };
 const V = voice as unknown as Record<string, { seconds: number; cues: Cue[] }>;
 const C = { bg: '#e8e5df', card: '#f8f6f3', soft: '#dcd8d0', ink: '#121211', mute: '#5d5a54', line: '#cbc5ba', act: '#2138e6', lamp: '#e8743a', bad: '#a8201a', ok: '#176238' };
-const ORDER = ['hook', 'stat', 'pay', 'save', 'refund', 'attack', 'collect', 'proof', 'link', 'how', 'who', 'outro'];
+const ORDER = ['hook', 'stat', 'sale', 'save', 'short', 'open', 'ask', 'refund', 'collect', 'proof', 'attack', 'link', 'how', 'app', 'more', 'outro'];
 /** Seconds each scene stays after its last word. */
-const TAIL: Record<string, number> = { collect: 2.2, proof: 1.4, outro: 3.2, how: 0.9 };
+const TAIL: Record<string, number> = { stat: 0.8, open: 0.9, refund: 0.8, collect: 2.6, proof: 1.4, how: 0.9, app: 1.4, more: 1, outro: 3.2 };
 const len = (id: string) => LEAD + Math.ceil((V[id].seconds + (TAIL[id] ?? 0.35)) * FPS);
 export const total = ORDER.reduce((n, id) => n + len(id), 0);
 
@@ -29,37 +29,98 @@ const head: CSSProperties = { fontSize: 96, fontWeight: 600, letterSpacing: -4, 
 type Part = { from: number; at: number };
 /** The camera: how far in, and which point of the 1280 by 720 page is in the middle. */
 type Look = { at: number; s: number; x: number; y: number };
-const WIDE = { s: 1, x: 640, y: 360 }, E = rec.ev;
-const LIVE: Record<string, { parts: Part[]; looks: Look[] }> = {
-  pay: {
-    parts: [{ from: E.pay - 4.2, at: -0.3 }, { from: E.paid - 0.2, at: 5.7 }],
-    looks: [{ at: 2.2, s: 1.3, x: 500, y: 330 }, { at: 9.0, ...WIDE }],
-  },
-  save: {
-    parts: [{ from: E.save - 1.3, at: -0.3 }, { from: E.saved - 0.2, at: 5.1 }],
-    looks: [{ at: 1.1, s: 1.5, x: 640, y: 360 }, { at: 5.0, ...WIDE }],
-  },
-  refund: {
-    parts: [{ from: E.refund - 2.5, at: -0.3 }, { from: E.refunded - 0.2, at: 3.0 }],
-    looks: [{ at: 0.3, s: 1.3, x: 500, y: 350 }, { at: 2.9, ...WIDE }],
-  },
-  attack: { parts: [{ from: E.nv - 2.3, at: -0.3 }], looks: [{ at: 0.5, s: 1.4, x: 460, y: 425 }, { at: 7.4, ...WIDE }] },
-  collect: {
-    parts: [{ from: E.toCollect - 1.1, at: -0.3 }, { from: E.done - 0.2, at: E.approve - E.toCollect + 1.7 }],
-    looks: [{ at: 0.9, s: 1.4, x: 470, y: 380 }, { at: E.sheet2 - E.toCollect + 0.7, s: 1.5, x: 640, y: 360 }, { at: E.approve - E.toCollect + 1.6, ...WIDE }],
-  },
+type Clip = { ev: Record<string, number>; clicks: { name: string; x: number; y: number }[] };
+const clips = rec as unknown as Record<string, Clip>;
+const WIDE = { s: 1, x: 640, y: 360 }, H = clips.home.ev, A = clips.app.ev, E = clips.seller.ev;
+/** The sale is filmed on two screens with one clock, so a cut always happens on both. `who` is the screen to look at. */
+const SALE: Record<string, { parts: Part[]; who: [number, 'seller' | 'buyer' | 'both'][] }> = {
+  sale: { parts: [{ from: E.add - 4.3, at: -0.3 }], who: [[0, 'both'], [3.4, 'seller']] },
+  save: { parts: [{ from: E.opened - 0.1, at: -0.3 }], who: [[0, 'buyer']] },
+  short: { parts: [{ from: E.details + 3.2, at: -0.3 }, { from: E.missing - 0.4, at: 4.0 }, { from: E.paid - 0.4, at: 8.9 }], who: [[0, 'buyer'], [4.6, 'both']] },
+  open: { parts: [{ from: E.open - 1.9, at: -0.3 }, { from: E.ready - 0.4, at: 2.5 }], who: [[0, 'seller'], [2.6, 'both']] },
+  ask: { parts: [{ from: E.ask - 1.4, at: -0.3 }], who: [[0, 'buyer']] },
+  refund: { parts: [{ from: E.requests - 1.2, at: -0.3 }, { from: E.arrived - 0.5, at: 4.9 }], who: [[0, 'seller'], [5.3, 'both']] },
+  collect: { parts: [{ from: E.collect - 1.3, at: -0.3 }, { from: E.sent - 0.4, at: 7.2 }], who: [[0, 'buyer']] },
 };
-/** When a stretch ends, in the recording's seconds. */
-const endOf = (id: string, i: number) => { const p = LIVE[id].parts, b = p[i + 1]?.at ?? len(id) / FPS - LEAD / FPS; return p[i].from + b - p[i].at; };
+const LIVE: Record<string, { clip: string; parts: Part[]; looks: Look[] }> = {
+  attack: { clip: 'home', parts: [{ from: H.nv - 3.5, at: -0.3 }], looks: [{ at: 0.9, s: 1.3, x: 430, y: 420 }, { at: 8.4, ...WIDE }] },
+  app: { clip: 'app', parts: [{ from: A.ask - 3.4, at: -0.3 }, { from: A.heard - 0.4, at: 7.4 }], looks: [{ at: 7.5, s: 1.25, x: 640, y: 360 }] },
+};
 // Nothing may be shown twice: every stretch starts after the one before it, across scenes too.
-let seen = 0;
-for (const id of Object.keys(LIVE)) LIVE[id].parts.forEach((p, i) => { if (p.from < seen - 0.02) throw new Error(`${id} part ${i} repeats ${(seen - p.from).toFixed(2)} s`); seen = endOf(id, i); });
+const seen: Record<string, number> = {};
+for (const id of ORDER) {
+  const clip = SALE[id] ? 'seller' : LIVE[id]?.clip, parts = (SALE[id] ?? LIVE[id])?.parts ?? [];
+  parts.forEach((p, i) => {
+    const was = seen[clip] ?? 0, end = p.from + (parts[i + 1]?.at ?? (len(id) - LEAD) / FPS) - p.at;
+    if (p.from < was - 0.04) throw new Error(`${id} part ${i} repeats ${(was - p.from).toFixed(2)} s`);
+    if (end > clips[clip].ev.end) throw new Error(`${id} part ${i} runs past the recording by ${(end - clips[clip].ev.end).toFixed(2)} s`);
+    seen[clip] = end;
+  });
+}
 /** Where the pointer is at a second of the recording. It takes 0.45 s to reach each button. */
-const pointer = (s: number) => rec.clicks.reduce((p, c) => { const k = interpolate(s, [E[c.name as keyof typeof E] - 0.6, E[c.name as keyof typeof E] - 0.15], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) }); return { x: mix(p.x, c.x, k), y: mix(p.y, c.y, k), down: p.down || Math.abs(s - E[c.name as keyof typeof E] - 0.03) < 0.09 }; }, { x: 700, y: 560, down: false });
+const pointer = (clip: string, s: number, start = { x: 700, y: 600 }) => clips[clip].clicks.reduce((p, c) => {
+  const at = clips[clip].ev[c.name], k = interpolate(s, [at - 0.6, at - 0.15], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  return { x: mix(p.x, c.x, k), y: mix(p.y, c.y, k), down: p.down || Math.abs(s - at - 0.03) < 0.09 };
+}, { ...start, down: false });
+const Hand = ({ at }: { at: { x: number; y: number; down: boolean } }) => (
+  <svg viewBox="0 0 24 24" width={26} height={26} style={{ position: 'absolute', left: at.x - 5, top: at.y - 3, transformOrigin: '5px 3px', scale: at.down ? '0.84' : '1', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.35))' }}><path d="M5 2.500l14 9.200-6.300 1.200 3.600 6.900-2.900 1.500-3.600-7L5 18.700z" fill="#111" stroke="#fff" strokeWidth="1.400" strokeLinejoin="round" /></svg>
+);
+/** Backstub's small window, over the app that opened it. */
+function Popup() {
+  const t = useT(), from = 3.45, to = 7.7, W = clips.window.ev, s = 1.24, w = 440 * s, h = 640 * s;
+  // The window ends on the buyer's answer, whatever the network took.
+  const parts = [{ from: 0.4, at: from }, { from: W.sent - 0.1, at: 6.8 }];
+  if (W.send - 0.1 > 6.8 - from) throw new Error('the window sends too late');
+  const part = t < parts[1].at ? parts[0] : parts[1], k = on(t, from, 0.3) * (1 - on(t, to - 0.15, 0.2)), f = (x: number) => Math.round(x * FPS) + LEAD;
+  return (
+    <div style={{ ...box((1920 - w) / 2, 60, w, h + 44), borderRadius: 16, overflow: 'hidden', background: '#dedbd4', boxShadow: '0 30px 90px rgba(10,14,60,.45)', opacity: k, scale: String(mix(0.94, 1, on(t, from, 0.3))) }}>
+      <div style={{ height: 44, display: 'grid', placeItems: 'center', fontSize: 20, color: C.mute }}>backstub.pages.dev</div>
+      <div style={{ ...box(0, 44, 440, 640), transformOrigin: '0 0', scale: String(s) }}>
+        {parts.map((p, i) => <Sequence key={i} from={f(p.at)} durationInFrames={f(i ? to + 0.2 : parts[1].at) - f(p.at)} layout="none"><OffthreadVideo src={staticFile('rec/window.mp4')} trimBefore={Math.round(p.from * FPS)} muted style={{ width: 440, height: 640, display: 'block' }} /></Sequence>)}
+        {t >= from && t < to && <Hand at={pointer('window', part.from + t - part.at, { x: 300, y: 420 })} />}
+      </div>
+    </div>
+  );
+}
 const ST = { x: 160, y: 36, w: 1600, h: 900 };
+/** One of the two screens. `w` and `h` are its page, in pixels. */
+function Screen({ id, clip, w, h, k, x, y, on: lit }: { id: string; clip: 'seller' | 'buyer'; w: number; h: number; k: number; x: number; y: number; on: number }) {
+  const t = useT(), { parts } = SALE[id], part = [...parts].reverse().find((p) => t >= p.at) ?? parts[0], s = part.from + t - part.at;
+  const f = (n: number) => Math.max(0, Math.round(n * FPS) + LEAD), hand = pointer(clip, s, clip === 'buyer' ? { x: 195, y: 560 } : { x: 620, y: 560 });
+  // The buyer taps, so there is a mark only while a finger is down.
+  const tap = clips.buyer.clicks.map((c) => s - E[c.name]).filter((d) => d > -0.12 && d < 0.35).pop();
+  return (
+    <div style={{ ...box(x, y, w * k, h * k), borderRadius: clip === 'buyer' ? 34 : 18, overflow: 'hidden', background: C.bg, boxShadow: '0 20px 60px rgba(8,14,80,.35)' }}>
+      <div style={{ ...box(0, 0, w, h), transformOrigin: '0 0', scale: String(k) }}>
+        {parts.map((p, i) => (
+          <Sequence key={i} from={f(p.at)} durationInFrames={(parts[i + 1] ? f(parts[i + 1].at) : len(id)) - f(p.at)} layout="none">
+            <OffthreadVideo src={staticFile(`rec/${clip}.mp4`)} trimBefore={Math.round(p.from * FPS)} muted style={{ width: w, height: h, display: 'block' }} />
+          </Sequence>
+        ))}
+        {clip === 'seller' && <Hand at={hand} />}
+        {clip === 'buyer' && tap !== undefined && <i style={{ ...box(hand.x - 26, hand.y - 26, 52, 52), borderRadius: 26, background: 'rgba(18,18,17,.28)', border: '2px solid rgba(255,255,255,.8)', boxSizing: 'border-box', scale: String(interpolate(tap, [-0.12, 0, 0.35], [1.25, 0.9, 1.3], clamp)), opacity: interpolate(tap, [-0.12, 0, 0.2, 0.35], [0, 1, 1, 0], clamp) }} />}
+      </div>
+      <div style={{ position: 'absolute', inset: 0, background: '#1a2cb8', opacity: 0.62 * (1 - lit) }} />
+    </div>
+  );
+}
+function Sale({ id }: { id: string }) {
+  const t = useT(), { who } = SALE[id], before = SALE[ORDER[ORDER.indexOf(id) - 1]]?.who.slice(-1)[0][1] ?? 'both';
+  const lit = (me: string) => who.reduce((v, [at, w]) => mix(v, w === me || w === 'both' ? 1 : 0, on(t, at - 0.25, 0.4)), before === me || before === 'both' ? 1 : 0);
+  const a = lit('seller'), b = lit('buyer'), tag: CSSProperties = { fontSize: 28, fontWeight: 600, letterSpacing: -0.6, color: '#fff' };
+  return (
+    <AbsoluteFill style={{ background: C.act }}>
+      <div style={{ ...box(60, 22, 900), ...tag, opacity: mix(0.5, 1, a) }}>Seller, in the Refund Desk</div>
+      <div style={{ ...box(1374, 22, 486), ...tag, opacity: mix(0.5, 1, b) }}>Buyer, on their phone</div>
+      <Screen id={id} clip="seller" w={1120} h={776} k={1.107} x={60} y={70} on={a} />
+      <Screen id={id} clip="buyer" w={390} h={690} k={1.246} x={1374} y={70} on={b} />
+      <div style={{ ...box(60, 1036, 1800), textAlign: 'right', fontSize: 22, color: '#c3caff' }}>Recorded on backstub.pages.dev with test money. Waiting times are cut.</div>
+    </AbsoluteFill>
+  );
+}
 function Live({ id }: { id: string }) {
-  const t = useT(), { parts, looks } = LIVE[id];
-  const part = [...parts].reverse().find((p) => t >= p.at) ?? parts[0], hand = pointer(part.from + t - part.at);
+  const t = useT(), { clip, parts, looks } = LIVE[id];
+  const part = [...parts].reverse().find((p) => t >= p.at) ?? parts[0], hand = pointer(clip, part.from + t - part.at);
   let cam = WIDE;
   for (const l of looks) { const k = on(t, l.at, 0.8); cam = { s: mix(cam.s, l.s, k), x: mix(cam.x, l.x, k), y: mix(cam.y, l.y, k) }; }
   const k = (ST.w / 1280) * cam.s, vw = 1280 / cam.s, vh = 720 / cam.s;
@@ -71,20 +132,21 @@ function Live({ id }: { id: string }) {
         <div style={{ ...box(0, 0, 1280, 720), transformOrigin: '0 0', transform: `scale(${k}) translate(${-x}px,${-y}px)` }}>
           {parts.map((p, i) => (
             <Sequence key={i} from={f(p.at)} durationInFrames={(parts[i + 1] ? f(parts[i + 1].at) : len(id)) - f(p.at)} layout="none">
-              <OffthreadVideo src={staticFile('rec/all.mp4')} trimBefore={Math.round(p.from * FPS)} muted style={{ width: 1280, height: 720, display: 'block' }} />
+              <OffthreadVideo src={staticFile(`rec/${clip}.mp4`)} trimBefore={Math.round(p.from * FPS)} muted style={{ width: 1280, height: 720, display: 'block' }} />
             </Sequence>
           ))}
-          <svg viewBox="0 0 24 24" width={26} height={26} style={{ position: 'absolute', left: hand.x - 5, top: hand.y - 3, transformOrigin: '5px 3px', scale: hand.down ? '0.84' : '1', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.35))' }}><path d="M5 2.500l14 9.200-6.300 1.200 3.600 6.900-2.900 1.500-3.600-7L5 18.700z" fill="#111" stroke="#fff" strokeWidth="1.400" strokeLinejoin="round" /></svg>
+          <Hand at={hand} />
         </div>
       </div>
-      <div style={{ ...box(ST.x, 1034, ST.w), textAlign: 'right', fontSize: 22, color: '#c3caff' }}>Recorded on backstub.pages.dev. Waiting times are cut.</div>
+      <div style={{ ...box(ST.x, 1034, ST.w), textAlign: 'right', fontSize: 22, color: '#c3caff' }}>{id === 'app' ? 'Recorded on Kettle Club, a made-up app on another website.' : 'Recorded on backstub.pages.dev.'} Waiting times are cut.</div>
+      {id === 'app' && <Popup />}
     </AbsoluteFill>
   );
 }
 
 // ---------- captions ----------
 function Captions({ id }: { id: string }) {
-  const t = useT(), live = !!LIVE[id];
+  const t = useT(), live = !!(LIVE[id] ?? SALE[id]);
   const lines = V[id].cues.flatMap((c, i, all) => {
     const words = c.text.split(' '), n = Math.ceil(c.text.length / 66), end = all[i + 1]?.start ?? c.end + 0.5, out: { text: string; from: number; to: number }[] = [];
     if (n < 2 || words.length !== c.words.length) return [{ text: c.text, from: c.start, to: end }];
@@ -98,7 +160,7 @@ function Captions({ id }: { id: string }) {
     return out;
   });
   const now = lines.find((l) => t >= l.from - 0.08 && t < l.to - 0.08);
-  return now ? <div style={{ ...box(0, 948, 1920, 120), display: 'grid', placeItems: 'center', fontSize: 42, fontWeight: 500, letterSpacing: -0.8, color: live ? '#fff' : C.ink }}>{now.text}</div> : null;
+  return now ? <div style={{ ...box(0, 936, 1920, 100), display: 'grid', placeItems: 'center', fontSize: 42, fontWeight: 500, letterSpacing: -0.8, color: live ? '#fff' : C.ink }}>{now.text}</div> : null;
 }
 
 // ---------- drawn scenes ----------
@@ -144,18 +206,14 @@ function Hook() {
 }
 
 function Stat() {
-  const t = useT(), c = V.stat.cues.map((x) => x.start), k = on(t, c[0] + 1.4, 1.1), q = on(t, c[1] - 0.35, 0.5);
+  const t = useT(), c = V.stat.cues.map((x) => x.start), k = on(t, c[0] + 1.4, 1.1);
   return (
     <Card>
-      <div style={{ position: 'absolute', inset: 0, opacity: 1 - q }}>
+      <div style={{ position: 'absolute', inset: 0 }}>
         <div style={{ ...box(144, 120, 1000), fontSize: 330, fontWeight: 650, letterSpacing: -22, lineHeight: 0.95, color: C.act, opacity: on(t, c[0], 0.3) }}>{Math.round(70 * k)}%</div>
         <div style={{ ...box(144, 478, 1500), fontSize: 54, fontWeight: 550, letterSpacing: -1.8, lineHeight: 1.18, ...show(t, c[0] + 1.4) }}>of stablecoin checkout payments to Orbital’s merchants<br />came straight from an exchange account.</div>
         <div style={{ ...box(144, 668, 1632, 92), borderRadius: 14, background: C.soft, overflow: 'hidden', opacity: on(t, c[0], 0.3) }}><div style={{ width: `${70 * k}%`, height: '100%', background: C.act }} /></div>
         <div style={{ ...box(144, 790, 1632), fontSize: 27, color: C.mute, opacity: on(t, c[0] + 0.8) }}>Orbital, August to October 2026. “Around 70%” in its own words.</div>
-      </div>
-      <div style={{ position: 'absolute', inset: 0, opacity: q }}>
-        <div style={{ ...box(144, 210, 1640), fontSize: 84, fontWeight: 600, letterSpacing: -3.2, lineHeight: 1.3 }}>“If your customer paid from an exchange or omnibus wallet, <span style={{ backgroundImage: `linear-gradient(${C.lamp}55,${C.lamp}55)`, backgroundSize: `${100 * on(t, c[1] + 1.6, 1.1)}% 100%`, backgroundRepeat: 'no-repeat', boxDecorationBreak: 'clone' }}>they might not be able to recover refunded funds.</span>”</div>
-        <div style={{ ...box(144, 720, 1632), fontSize: 32, color: C.mute }}>Stripe’s documentation on stablecoin payments</div>
       </div>
     </Card>
   );
@@ -163,7 +221,7 @@ function Stat() {
 
 const pay = tx._embedded.records[0], short = (a: string) => `${a.slice(0, 6)}…${a.slice(-6)}`;
 function Proof() {
-  const t = useT(), c = V.proof.cues.map((x) => x.start), hit = on(t, c[1] + 1.6, 0.5);
+  const t = useT(), c = V.proof.cues.map((x) => x.start), hit = on(t, c[1] + 1.8, 0.5);
   const rows: [string, string][] = [['From', `${short(pay.from)}, the one-time account`], ['To', `${short(pay.to)}, our test exchange`], ['Memo', pay.transaction.memo], ['Ledger', pay.transaction.ledger.toLocaleString('en-US')], ['Closed', `${pay.transaction.created_at.slice(0, 16).replace('T', ', ')} UTC`]];
   return (
     <Card>
@@ -186,7 +244,7 @@ function Link() {
   const t = useT(), c = V.link.cues.map((x) => x.start), hers = 'GDMAYA7Q…4KXW2R', his = 'GTHIEF9P…8ZLQ3M';
   const typed = (s: string, at: number) => s.slice(0, Math.round(s.length * interpolate(t, [at, at + 0.9], [0, 1], clamp)));
   const bad = on(t, c[1] + 0.5, 0.3), locked = on(t, c[2] + 0.9, 0.35);
-  const card = (x: number): CSSProperties => ({ ...box(x, 340, 780, 410), boxSizing: 'border-box', borderRadius: 28, padding: '44px 48px' });
+  const card = (x: number): CSSProperties => ({ ...box(x, 340, 780, 450), boxSizing: 'border-box', borderRadius: 28, padding: '44px 48px' });
   const title: CSSProperties = { fontSize: 46, fontWeight: 600, letterSpacing: -1.6 }, note: CSSProperties = { fontSize: 32, lineHeight: 1.35, marginTop: 30 };
   return (
     <Card>
@@ -211,7 +269,7 @@ function Link() {
 
 function How() {
   const t = useT(), c = V.how.cues.map((x) => x.start), last = on(t, c[4] - 0.1);
-  const nodes: [string, string, number][] = [['Shop', 'refunds the stub', c[1]], ['Stub', 'holds the money in the contract', c[1] + 0.4], ['One-time account', 'adds the memo', c[3] + 0.9], ['Exchange', 'credits the buyer', c[3] + 2.4]];
+  const nodes: [string, string, number][] = [['Seller', 'refunds the stub', c[1]], ['Stub', 'holds the money in the contract', c[1] + 0.4], ['One-time account', 'adds the memo', c[3] + 0.9], ['Exchange', 'credits the buyer', c[3] + 2.4]];
   const X = [144, 584, 1024, 1464], w = 312, y = 520;
   return (
     <Card>
@@ -232,14 +290,22 @@ function How() {
   );
 }
 
-function Who() {
-  const t = useT(), c = V.who.cues.map((x) => x.start);
-  const calls: [string, string, string, number][] = [['At checkout', 'open', '(shop, order, paid, passkey)', c[1] + 0.8], ['For each refund', 'refund', '(stub, amount, refunded_before)', c[1] + 2.0]];
+function More() {
+  const t = useT(), c = V.more.cues.map((x) => x.start);
+  const cards: [string, string, string, number][] = [
+    ['A spare device', 'A stub takes up to three, so a lost phone isn’t a lost refund.', 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 8v6M9 11h6', c[0] + 0.7],
+    ['A notification', 'The buyer’s device says when a refund arrives.', 'M6 9a6 6 0 0 1 12 0c0 6 2.500 7 2.500 7h-17S6 15 6 9zM10 20a2.200 2.200 0 0 0 4 0', c[0] + 2.2],
+    ['90 days to collect', 'After that, the seller can take the money back.', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.500V12l3 2', c[1]],
+  ];
   return (
     <Card>
-      <div style={{ ...box(144, 150, 1632), ...head, ...show(t, 0) }}>For payment companies that let<br />shops take stablecoins</div>
-      {calls.map(([a, f, args, at], i) => (
-        <div key={a} style={{ ...box(144, 440 + i * 210, 1632, 180), borderRadius: 26, background: C.card, padding: '0 48px', display: 'flex', alignItems: 'center', ...show(t, at) }}><span style={{ width: 400, fontSize: 40, fontWeight: 600, letterSpacing: -1.2 }}>{a}</span><span style={{ fontFamily: mono, fontSize: 38 }}><b style={{ color: C.act }}>{f}</b><span style={{ color: C.mute }}>{args}</span></span></div>
+      <div style={{ ...box(144, 150, 1632), ...head, ...show(t, 0) }}>If something goes wrong</div>
+      {cards.map(([a, b, d, at], i) => (
+        <div key={a} style={{ ...box(144 + i * 556, 350, 520, 440), boxSizing: 'border-box', borderRadius: 28, background: C.card, padding: 44, ...show(t, at) }}>
+          <svg width={84} height={84} viewBox="0 0 24 24" fill="none" stroke={C.act} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+          <div style={{ fontSize: 46, fontWeight: 600, letterSpacing: -1.6, marginTop: 56 }}>{a}</div>
+          <div style={{ fontSize: 32, lineHeight: 1.35, color: C.mute, marginTop: 16 }}>{b}</div>
+        </div>
       ))}
     </Card>
   );
@@ -257,7 +323,7 @@ function Outro() {
   );
 }
 
-const DRAWN: Record<string, () => ReactNode> = { hook: Hook, stat: Stat, proof: Proof, link: Link, how: How, who: Who, outro: Outro };
+const DRAWN: Record<string, () => ReactNode> = { hook: Hook, stat: Stat, proof: Proof, link: Link, how: How, more: More, outro: Outro };
 export function Demo() {
   let at = 0;
   return (
@@ -265,7 +331,7 @@ export function Demo() {
       <style>{`@font-face{font-family:Geist;src:url(${staticFile('fonts/geist-latin-wght-normal.woff2')});font-weight:100 900}@font-face{font-family:"Geist Mono";src:url(${staticFile('fonts/geist-mono-latin-wght-normal.woff2')});font-weight:100 900}`}</style>
       {ORDER.map((id) => {
         const from = at, View = DRAWN[id]; at += len(id);
-        return <Sequence key={id} name={id} from={from} durationInFrames={len(id)}>{View ? <View /> : <Live id={id} />}{id !== 'outro' && <Captions id={id} />}<Sequence from={LEAD} layout="none"><Html5Audio src={staticFile(`vo/${id}.wav`)} /></Sequence></Sequence>;
+        return <Sequence key={id} name={id} from={from} durationInFrames={len(id)}>{View ? <View /> : SALE[id] ? <Sale id={id} /> : <Live id={id} />}{id !== 'outro' && <Captions id={id} />}<Sequence from={LEAD} layout="none"><Html5Audio src={staticFile(`vo/${id}.wav`)} /></Sequence></Sequence>;
       })}
     </AbsoluteFill>
   );
