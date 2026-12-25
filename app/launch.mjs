@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { openShop, prepared } from './shop.mjs';
 
 process.chdir(new URL('.', import.meta.url).pathname);
-const run = (args, quiet) => spawnSync('npx', ['wrangler', ...args], { stdio: quiet ? 'ignore' : 'inherit' }).status === 0;
+const run = args => spawnSync('npx', ['wrangler', ...args], { stdio: 'inherit' }).status === 0;
 const must = args => { if (!run(args)) { console.error('\nStopped: wrangler ' + args[0] + ' failed. See the message above.'); process.exit(1); } };
 
 if (!fs.existsSync('.seed')) fs.writeFileSync('.seed', crypto.randomBytes(32).toString('hex') + '\n', { mode: 0o600 });
@@ -20,6 +20,9 @@ try {
   if (!run(['deploy', '--cwd', 'worker', '--secrets-file', secrets])) { console.error('\nStopped: the shop was not deployed. See the message above.'); process.exitCode = 1; }
 } finally { fs.rmSync(secrets); }
 if (!process.exitCode) {
-  run(['pages', 'project', 'create', 'backstub', '--production-branch', 'main'], true); // fails when it is already there
+  // --force keeps wrangler on Pages. Without it, "create" can publish the whole folder it runs in, so it also runs in pages/.
+  const made = spawnSync('npx', ['wrangler', 'pages', 'project', 'create', 'backstub', '--production-branch', 'main', '--force', '--cwd', 'pages'], { encoding: 'utf8' });
+  const said = made.stdout + made.stderr;
+  if (made.status !== 0 && !/already exists/i.test(said)) { console.error(said); process.exit(1); }
   must(['pages', 'deploy', '--cwd', 'pages', '--project-name', 'backstub', '--branch', 'main']);
 }

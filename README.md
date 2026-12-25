@@ -14,7 +14,7 @@ With Backstub, the shop refunds a **stub** instead of an address. The buyer save
 stub at checkout with a fingerprint, face or device PIN. They need no wallet. When a
 refund arrives, they choose where it goes and approve it on their device.
 
-It runs on Stellar's test network. The money isn't real.
+**[Try it](https://backstub.pages.dev).** It runs on Stellar's test network. The money isn't real.
 
 ## The rules
 

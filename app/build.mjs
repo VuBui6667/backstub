@@ -1,13 +1,13 @@
-// Makes pages/site/: the page, the buyer's code, and what Cloudflare Pages needs.
+// Makes dist/ (the page and the buyer's code) and pages/site/ (both in one file for Cloudflare Pages).
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { build } from 'esbuild';
-fs.rmSync('pages/site', { recursive: true, force: true });
-fs.mkdirSync('pages/site');
-await build({ entryPoints: ['client.mjs'], bundle: true, minify: true, format: 'esm', outfile: 'pages/site/live.js' });
+for (const d of ['dist', 'pages/site']) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d); }
+await build({ entryPoints: ['client.mjs'], bundle: true, minify: true, format: 'esm', outfile: 'dist/live.js' });
+const v = crypto.createHash('sha256').update(fs.readFileSync('dist/live.js')).digest('hex').slice(0, 12);
 const page = fs.readFileSync('index.html', 'utf8');
-const live = page.replace('<script>{', '<script>self.live=1</script><script type="module" src="live.js"></script>\n<script>{');
+const live = page.replace('<script>{', `<script>self.live=1</script><script type="module" src="live.js?v=${v}"></script>\n<script>{`);
 if (live === page) throw new Error('index.html changed: no place for live.js');
-fs.writeFileSync('pages/site/index.html', live);
-for (const f of ['_worker.js', '_headers']) fs.copyFileSync('pages/' + f, 'pages/site/' + f);
-// Without this, Pages answers every wrong address with the home page.
-fs.writeFileSync('pages/site/404.html', '<!DOCTYPE html><meta charset="utf-8"><title>Backstub</title><p>There’s nothing here. <a href="/">Go to Backstub</a></p>');
+fs.writeFileSync('dist/index.html', live);
+await build({ entryPoints: ['pages/_worker.js'], bundle: true, format: 'esm', outfile: 'pages/site/_worker.js', loader: { '.html': 'text', '.js': 'js' },
+  plugins: [{ name: 'text', setup(b) { b.onLoad({ filter: /dist\/live\.js$/ }, a => ({ contents: fs.readFileSync(a.path), loader: 'text' })); } }] });
