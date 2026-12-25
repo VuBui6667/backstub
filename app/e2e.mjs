@@ -402,9 +402,11 @@ try {
     const S = await import('@stellar/stellar-sdk'),
       api = (n, body = {}) =>
         fetch(url + 'api/' + n, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json()),
+      // Its own number, so payments from an earlier run aren't counted.
+      memoId = String(Date.now()),
       { exchange } = await api('config'),
       id = new URL(p.url()).searchParams.get('stub'),
-      to = S.encodeMuxedAccountToAddress(S.encodeMuxedAccount(exchange, '555009'));
+      to = S.encodeMuxedAccountToAddress(S.encodeMuxedAccount(exchange, memoId));
     const shown = async () => {
       const text = (await p.locator('.adr').innerText()).replace(/\s/g, '');
       if (text !== to) throw new Error('the whole address isn’t shown: ' + text);
@@ -440,7 +442,7 @@ try {
     const { _embedded } = await (
       await fetch(`https://horizon-testnet.stellar.org/accounts/${exchange}/payments?order=desc&limit=20`)
     ).json();
-    const got = _embedded.records.filter(r => r.to_muxed === to && r.to_muxed_id === '555009');
+    const got = _embedded.records.filter(r => r.to_muxed === to && r.to_muxed_id === memoId);
     if (got.length !== 2 || got.some(r => r.type !== 'payment')) throw new Error('payments seen: ' + got.length);
     if (bad.length) throw new Error('page errors: ' + bad);
     say('both arrived as ordinary payments. OK');
