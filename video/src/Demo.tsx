@@ -8,9 +8,9 @@ const FPS = 30, LEAD = 5;
 type Cue = { text: string; start: number; end: number; words: [string, number][] };
 const V = voice as unknown as Record<string, { seconds: number; cues: Cue[] }>;
 const C = { bg: '#e8e5df', card: '#f8f6f3', soft: '#dcd8d0', ink: '#121211', mute: '#5d5a54', line: '#cbc5ba', act: '#2138e6', lamp: '#e8743a', bad: '#a8201a', ok: '#176238' };
-const ORDER = ['hook', 'stat', 'sale', 'save', 'short', 'open', 'ask', 'refund', 'collect', 'proof', 'attack', 'link', 'how', 'app', 'more', 'outro'];
+const ORDER = ['hook', 'stat', 'sale', 'save', 'short', 'open', 'ask', 'refund', 'collect', 'proof', 'attack', 'link', 'how', 'app', 'more', 'real', 'outro'];
 /** Seconds each scene stays after its last word. */
-const TAIL: Record<string, number> = { hook: 0.6, stat: 0.5, open: 0.6, refund: 0.5, collect: 1.3, proof: 0.7, app: 1.1, outro: 2.4 };
+const TAIL: Record<string, number> = { hook: 0.6, stat: 0.5, open: 0.6, refund: 0.5, collect: 1.3, proof: 0.7, app: 1.1, real: 1.2, outro: 2.4 };
 const len = (id: string) => LEAD + Math.ceil((V[id].cues.slice(-1)[0].end + (TAIL[id] ?? 0.3)) * FPS);
 export const total = ORDER.reduce((n, id) => n + len(id), 0);
 
@@ -330,6 +330,24 @@ function More() {
   );
 }
 
+/** The refund that went through Binance on 26 December 2026, with the exchange's own receipt. */
+function Real() {
+  const t = useT(), c = V.real.cues.map((x) => x.start);
+  const steps: [string, string, number][] = [['Binance paid the shop', '7 USDC', c[1] + 0.3], ['The shop refunded the stub', '7 USDC', c[1] + 1.5], ['Back at Binance', '10 s after the stub paid', c[2] - 0.5]];
+  return (
+    <Card>
+      <div style={{ ...box(144, 130, 1000), ...head, ...show(t, 0) }}>Tried once with<br />real money</div>
+      {steps.map(([a, b, at], i) => (
+        <div key={a} style={{ ...box(144, 396 + i * 132, 960, 108), boxSizing: 'border-box', borderRadius: 24, background: i === 2 ? C.act : C.card, color: i === 2 ? '#fff' : C.ink, padding: '0 40px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', ...show(t, at) }}>
+          <span style={{ fontSize: 40, fontWeight: 600, letterSpacing: -1.4 }}>{a}</span><span style={{ fontFamily: mono, fontSize: 34, fontWeight: 600, letterSpacing: -1 }}>{b}</span>
+        </div>
+      ))}
+      <div style={{ ...box(144, 812, 960), fontSize: 28, color: C.mute, ...show(t, c[1] + 0.3) }}>One test, on 26 December 2026. The contract isn’t audited yet.</div>
+      <Img src={staticFile('binance.png')} style={{ ...box(1212, 96, 632), borderRadius: 32, ...show(t, c[2] - 0.5) }} />
+    </Card>
+  );
+}
+
 function Outro() {
   const t = useT(), c = V.outro.cues.map((x) => x.start), o = (at: number): CSSProperties => ({ opacity: on(t, at) });
   return (
@@ -337,12 +355,12 @@ function Outro() {
       <Img src={staticFile('logo.svg')} style={{ ...box(110, 190, 600), ...o(-0.1) }} />
       <div style={{ ...box(144, 552, 1632), ...head, fontSize: 100, letterSpacing: -4.6, whiteSpace: 'nowrap', color: '#fff', ...o(c[1]) }}>Crypto refunds that reach the buyer</div>
       <div style={{ ...box(144, 706, 1632), fontSize: 50, fontWeight: 550, letterSpacing: -1.4, color: '#fff', ...o(c[1] + 0.9) }}>backstub.pages.dev</div>
-      <div style={{ ...box(144, 940, 1632), fontSize: 28, color: '#d5dafc', ...o(c[1] + 1.2) }}>Live on Stellar testnet, where the money isn’t real. Not audited yet.</div>
+      <div style={{ ...box(144, 940, 1632), fontSize: 28, color: '#d5dafc', ...o(c[1] + 1.2) }}>The demo runs on Stellar’s test network, with test money. Not audited yet.</div>
     </Card>
   );
 }
 
-const DRAWN: Record<string, () => ReactNode> = { hook: Hook, stat: Stat, proof: Proof, link: Link, how: How, more: More, outro: Outro };
+const DRAWN: Record<string, () => ReactNode> = { hook: Hook, stat: Stat, proof: Proof, link: Link, how: How, more: More, real: Real, outro: Outro };
 export function Demo() {
   let at = 0;
   return (

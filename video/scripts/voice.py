@@ -5,17 +5,20 @@ import asyncio, json, os, re, subprocess, sys
 import certifi
 if os.environ.get('CA_BUNDLE'): certifi.where=lambda: os.environ['CA_BUNDLE']
 import edge_tts
-R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); VOICE=os.environ.get('VOICE','en-US-AvaMultilingualNeural')
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); VOICE=os.environ.get('VOICE','en-US-AndrewMultilingualNeural')
 SOUND={}
+LINE=asyncio.Semaphore(3) # the service drops calls when there are many at once
 os.makedirs(R+'/public/vo',exist_ok=True)
 async def speak(s):
+    async with LINE: return await take(s)
+async def take(s):
     say=' '.join(s['say'])
     for a,b in SOUND.items(): say=say.replace(a,b)
     for n in range(5):
         try:
             words=[]; mp3=f"{R}/public/vo/{s['id']}.mp3"
             with open(mp3,'wb') as f:
-                async for c in edge_tts.Communicate(say,VOICE,rate='+12%',boundary='WordBoundary',proxy=os.environ.get('HTTPS_PROXY')).stream():
+                async for c in edge_tts.Communicate(say,VOICE,rate='+6%',boundary='WordBoundary',proxy=os.environ.get('HTTPS_PROXY')).stream():
                     if c['type']=='audio': f.write(c['data'])
                     elif c['type']=='WordBoundary': words.append((c['text'],c['offset']/1e7,(c['offset']+c['duration'])/1e7))
             break

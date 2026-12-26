@@ -14,5 +14,6 @@
  {"id":"how","say":["How does it work?","A Soroban contract holds the refund, and checks the passkey itself.","It only pays the address and the amount the buyer signed.","For an exchange, a one-time account passes the money on, with the memo.","There's no admin, and no upgrade key."]},
  {"id":"app","say":["Have an app of your own? Add Backstub to your checkout.","Your customers ask for a refund in this small window,","and your server gets the request."]},
  {"id":"more","say":["Buyers can add a spare device, and get a notification when a refund arrives.","And if nobody collects in ninety days, the seller can take it back."]},
+ {"id":"real","say":["We tried it with real money, too.","Seven USDC went from Binance to a stub, and back to Binance.","Ten seconds after the stub paid, it was there."]},
  {"id":"outro","say":["Backstub.","Crypto refunds that reach the buyer."]}
 ]
