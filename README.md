@@ -9,7 +9,7 @@ can get lost. Backstub lets the shop refund a stub instead, and only the buyer's
 
 [![Tests](https://github.com/VuBui6667/backstub/actions/workflows/test.yml/badge.svg)](https://github.com/VuBui6667/backstub/actions/workflows/test.yml)
 
-> Backstub runs on Stellar's test network, where the money isn't real. It has not been audited.
+> **Tried once with real money:** [7 USDC went from Binance to a stub and back to Binance](#tried-with-a-real-exchange). The demo runs on Stellar's test network, where the money isn't real. The contract has not been audited.
 
 ## Check it yourself in two minutes
 
@@ -21,17 +21,33 @@ can get lost. Backstub lets the shop refund a stub instead, and only the buyer's
 | | |
 |---|---|
 | **Real, on testnet** | The USDC payments, the contract, the passkey check, and the payment to the exchange with its memo |
-| **Stand-ins** | The exchange is a test account we control, and the shops are made up. The attacks are simulations on Stellar's public server, so no transaction is sent. |
-| **Not done yet** | A real exchange, mainnet, and an audit |
+| **Real, with real money** | [One refund of 7 USDC](#tried-with-a-real-exchange), paid from Binance and credited back there |
+| **Stand-ins** | In the demo, the exchange is a test account we control, and the shops are made up. The attacks are simulations on Stellar's public server, so no transaction is sent. |
+| **Not done yet** | An audit, other exchanges, and real shops |
 
 Built for Stellar Hacks: Full Orbit. Where to look for each thing it's judged on:
 
 | | |
 |---|---|
-| **Working product** | [The contract pays a refund](https://stellar.expert/explorer/testnet/tx/91c8b63d447c18f9023355063e8db9e1c478df06078f31f40c5967f2609ce514), and five seconds later [it arrives with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828). [The Refund Desk](https://backstub.pages.dev/desk) has a test account one click away. |
+| **Working product** | [The contract pays a refund](https://stellar.expert/explorer/testnet/tx/91c8b63d447c18f9023355063e8db9e1c478df06078f31f40c5967f2609ce514), and five seconds later [it arrives with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828). [The Refund Desk](https://backstub.pages.dev/desk) has a test account one click away. With real money, [a refund reached Binance](https://stellar.expert/explorer/public/tx/c93db843c481925ec80ae47a736a9026fde428a03c3afb2e2240faf469ca469f). |
 | **Innovation** | [How a refund reaches an exchange](#how-a-refund-reaches-an-exchange) when a contract can't add a memo itself |
 | **Market fit** | [Why refunds get lost](#why-refunds-get-lost), and [what shops do today](#why-not-just-ask-for-an-address) |
 | **Code quality** | [The contract](contract/src/lib.rs), [its tests](contract/src/test.rs), and [browser tests of whole journeys](.github/workflows/test.yml) that run on testnet |
+
+## Tried with a real exchange
+
+On 26 December 2026 we sent 7 USDC through the contract on Stellar's main network, from Binance and back:
+
+| | |
+|---|---|
+| 1. Binance pays the shop | [7 USDC](https://stellar.expert/explorer/public/tx/60420225a707fd5b85d1e99ed7fc1ab935bc9a09037af77ae7a2b13bc9a10fbb) |
+| 2. The shop refunds the stub | [7 USDC, held by the contract](https://stellar.expert/explorer/public/tx/d018b48efaf7ea1ed9c80d32657e8e9d0c6b7e221c048868dc5eeec583f03d1c) |
+| 3. A passkey approves, and the stub pays a one-time account | [7 USDC](https://stellar.expert/explorer/public/tx/17dcafbc81106fee625b10457d652ec42c87174870d0b1345de5d8d61de09b3b) |
+| 4. Ten seconds later, it reaches Binance's deposit address with the memo | [7 USDC](https://stellar.expert/explorer/public/tx/c93db843c481925ec80ae47a736a9026fde428a03c3afb2e2240faf469ca469f) |
+
+Binance credited it to the account that paid. [The contract there](https://stellar.expert/explorer/public/contract/CDKRWA335STEGQRDYN4P5XGY7CVCFIEYJQHUXDWDWXZRMRWBOWXPFB5T) has the same code as the one on testnet.
+
+This was one payment, and we played both the buyer and the shop. We used a small page of our own, built on the same package, because the demo and the Refund Desk only run on testnet.
 
 ## Why refunds get lost
 
@@ -248,7 +264,7 @@ The wallet there is a stand-in that speaks the Varial extension's messages. The 
 
 ## Limits
 
-- **Not audited, and testnet only.** It has not been tried with a real exchange.
+- **Not audited, and tried only once with real money.** That was [one refund to Binance](#tried-with-a-real-exchange). Other exchanges may credit a refund differently. The demo and the Refund Desk run on testnet.
   One physical phone has been through the whole journey. The tests use Chromium's virtual passkeys.
 - **The page has to be honest.** A passkey prompt doesn't show the destination, so whoever
   controls the page could show one address and ask for a signature on another. For real use
@@ -297,7 +313,7 @@ The first customers would be payment companies that already take stablecoins for
 
 On testnet, Backstub's relay pays the fees, about 0.12 XLM per stub. On mainnet the payment company or seller would pay them, with a small fee per stub on top. The buyer would never pay. No company has agreed to this yet.
 
-Before real money: an audit of the contract, small refunds to real accounts at Kraken and Coinbase to see how each credits them, limits on what the relay can be made to spend, then a pilot with one payment company.
+Before shops use it with real money: an audit of the contract, small refunds to real accounts at Kraken and Coinbase, as we did with Binance, to see how each credits them, limits on what the relay can be made to spend, then a pilot with one payment company.
 
 ## Layout
 

@@ -8,7 +8,7 @@ git clone https://github.com/VuBui6667/backstub
 npm install --install-links ./backstub/app/sdk @stellar/stellar-sdk
 ```
 
-**Not audited, and only tried on testnet.**
+**Not audited.** Tried on testnet, and [once with real money](../../README.md#tried-with-a-real-exchange).
 
 | Import              | Runs in                | What it does                                              |
 | ------------------- | ---------------------- | --------------------------------------------------------- |
