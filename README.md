@@ -55,7 +55,7 @@ This was one payment, and we played both the buyer and the shop. We used [a smal
 
 ## Why refunds get lost
 
-About [70% of stablecoin checkout payments](https://www.prnewswire.com/news-releases/stablecoin-fees-could-add-10-to-a-20-purchase-research-finds-ahead-of-black-friday-302951697.html)
+About [70% of stablecoin checkout payments](https://www.getorbital.com/stablecoin-exchange-withdrawal-fees)
 to Orbital's merchants came straight from exchange accounts in August to October 2026. That covers all
 the networks they take, not Stellar alone. Such a
 payment comes from a wallet the exchange shares between thousands of customers, so nothing says
