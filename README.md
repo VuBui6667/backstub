@@ -218,14 +218,20 @@ npm start        # http://localhost:4180
 
 The first start makes its own test accounts, which takes about half a minute. It uses the
 contract at the address in [`app/contract.json`](app/contract.json). To deploy a contract of
-your own you also need Rust and
-[`stellar-cli`](https://developers.stellar.org/docs/tools/cli) 30:
+your own you also need [Rust](https://rustup.rs) and
+[`stellar-cli`](https://developers.stellar.org/docs/tools/cli) 30.1.0:
 
 ```sh
 cd contract && stellar contract build && cd ../app
 npm run setup    # makes funded test accounts and deploys the contract
 npm start
 ```
+
+**To check that the contract on Stellar is this code,** run `stellar contract build` in `contract/`.
+It prints the hash of the contract, which should be
+`a05cabdcfd3c2dc31854bb5c17c33bf6449ea400473877bfe9ad48fca8a82769`. Use Rust 1.97.0 and
+`stellar-cli` 30.1.0, because both versions are written into the file and another one gives another
+hash. With rustup, [`rust-toolchain.toml`](contract/rust-toolchain.toml) picks the right Rust.
 
 `npm run setup` writes the test accounts' secret keys to `app/.accounts.json`, which git
 ignores.

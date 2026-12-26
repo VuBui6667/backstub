@@ -1,0 +1,4 @@
+# The contract on Stellar was built with this version. Another one gives another hash.
+[toolchain]
+channel = "1.97.0"
+targets = ["wasm32v1-none"]

@@ -8,7 +8,7 @@ It is a test tool, not a product. **The contract is not audited, so use a small 
 The page won't refund more than 20 USDC.
 
 ```sh
-(cd ../contract && stellar contract build)
+(cd ../contract && stellar contract build)   # stellar-cli 30.1.0
 (cd ../app && npm ci)
 node build.mjs
 node test.mjs     # the whole round on testnet. Needs Playwright.
