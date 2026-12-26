@@ -5,6 +5,8 @@
 **When a buyer pays with stablecoins from an exchange account, a refund sent back to that address
 can get lost. Backstub lets the shop refund a stub instead, and only the buyer's passkey decides where the money goes.**
 
+**Who needs a stub?** Only buyers who pay from an exchange. Saving one is an extra tap at checkout. Everyone else pays, and gets refunds, as they do now.
+
 [**Try it live**](https://backstub.pages.dev) · [See it in another app](https://vubui6667.github.io/backstub/example/) · [Open the Refund Desk](https://backstub.pages.dev/desk) · [Watch the video](https://vubui6667.github.io/backstub/) · [See the contract on Stellar](https://stellar.expert/explorer/testnet/contract/CBDP34FGDFJIB3DTXDX4U5F47REWHRDQO744TRULZO42S5KRVBUES4U4) · [See a refund with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828)
 
 [![Tests](https://github.com/VuBui6667/backstub/actions/workflows/test.yml/badge.svg)](https://github.com/VuBui6667/backstub/actions/workflows/test.yml)
@@ -45,9 +47,11 @@ On 26 December 2026 we sent 7 USDC through the contract on Stellar's main networ
 | 3. A passkey approves, and the stub pays a one-time account | [7 USDC](https://stellar.expert/explorer/public/tx/17dcafbc81106fee625b10457d652ec42c87174870d0b1345de5d8d61de09b3b) |
 | 4. Ten seconds later, it reaches Binance's deposit address with the memo | [7 USDC](https://stellar.expert/explorer/public/tx/c93db843c481925ec80ae47a736a9026fde428a03c3afb2e2240faf469ca469f) |
 
-Binance credited it to the account that paid. [The contract there](https://stellar.expert/explorer/public/contract/CDKRWA335STEGQRDYN4P5XGY7CVCFIEYJQHUXDWDWXZRMRWBOWXPFB5T) has the same code as the one on testnet.
+<img src="docs/binance.png" alt="Binance's deposit page: +7 USDC, completed, with the same transaction ID as step 4" width="300">
 
-This was one payment, and we played both the buyer and the shop. We used a small page of our own, built on the same package, because the demo and the Refund Desk only run on testnet.
+Binance credited it to the account that paid, under the same transaction ID as step 4. [The contract there](https://stellar.expert/explorer/public/contract/CDKRWA335STEGQRDYN4P5XGY7CVCFIEYJQHUXDWDWXZRMRWBOWXPFB5T) has the same code as the one on testnet.
+
+This was one payment, and we played both the buyer and the shop. We used [a small page of our own](mainnet), built on the same package, because the demo and the Refund Desk only run on testnet.
 
 ## Why refunds get lost
 
@@ -84,8 +88,8 @@ insider or an intruder gets into. Once a refund is on a stub, nobody who control
 payment company or the relay can send it somewhere else. The most they can do is wait 90 days and
 take it back. The page the buyer approves on still has to be honest, as [Limits](#limits) explains.
 
-A stub costs the buyer one extra tap at checkout, for a refund most will never need. So a
-shop would offer it to people who pay from an exchange, not to everyone.
+A stub is an extra tap for a refund most buyers will never need. That's why a shop would offer it only
+to people who pay from an exchange.
 
 ## How it works
 
@@ -324,6 +328,7 @@ Before shops use it with real money: an audit of the contract, small refunds to 
 | `app/sdk/` | The package for other apps |
 | `app/example/` | An app on another website that uses it |
 | `app/web/` | The site's pages: the demo, the buyer's stub, paying and saving, and the Refund Desk |
+| `mainnet/` | The page we used to try it with real money |
 | `proof/` | The test of the two routes to an exchange |
 | `video/` | The source of the demo video |
 | `docs/` | The pictures on this page |
