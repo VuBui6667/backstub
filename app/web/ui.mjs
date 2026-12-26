@@ -213,14 +213,15 @@ export function paint(el, html) {
   const at = document.activeElement,
     id = at?.id,
     act = at?.dataset?.a,
-    sel = at?.selectionStart;
+    sel = at?.selectionStart,
+    end = at?.selectionEnd;
   el.innerHTML = html;
   const same = id
     ? document.getElementById(id)
     : act && el.querySelector(`[data-a="${act}"]${at.dataset.v ? `[data-v="${CSS.escape(at.dataset.v)}"]` : ''}`);
   if (!same || !el.contains(same)) return;
   same.focus({ preventScroll: true });
-  if (id && sel != null) try { same.setSelectionRange(sel, sel); } catch {} // prettier-ignore
+  if (id && sel != null) try { same.setSelectionRange(sel, end); } catch {} // prettier-ignore
 }
 
 // ---- the buyer's pages: a stub on blue, and one thing to do next to it ----

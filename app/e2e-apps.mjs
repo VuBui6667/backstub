@@ -282,7 +282,13 @@ try {
       await tap('refund');
       await p.fill('#amount', '25');
       await p.locator('.dlg .err', { hasText: 'more than the buyer paid' }).waitFor({ timeout: 30000 });
-      await p.fill('#amount', '12.50');
+      // Typed over the selected amount, after the page has drawn itself again under it.
+      await p.locator('#amount').press('ControlOrMeta+a');
+      await p.evaluate(() => (document.getElementById('amount').dataset.old = 1));
+      await p.waitForFunction(() => !document.getElementById('amount').dataset.old, null, { timeout: 30000 });
+      await p.keyboard.type('12.50');
+      const typed = await p.locator('#amount').inputValue();
+      if (typed !== '12.50') throw new Error('typed over the amount and got ' + typed);
       await shot(p, 'refund');
       await tap('pay');
       await p.locator('.toast', { hasText: 'on the buyer’s stub' }).waitFor({ timeout: 150000 });
