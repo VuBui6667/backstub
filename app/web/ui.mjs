@@ -173,7 +173,20 @@ export async function payments(to, { cursor = '', limit = 100 } = {}) {
       at: Date.parse(p.created_at),
       memo: p.transaction?.memo ?? '',
     }));
-  return { list, next: records.length === limit ? records.at(-1).paging_token : null };
+  const last = records.at(-1);
+  return { list, next: records.length === limit ? last.paging_token : null, back: Date.parse(last?.created_at) };
+}
+/** The latest payments, and further back on a busy account until `since`. A thousand at most. */
+export async function paymentsSince(to, since = Date.now()) {
+  const all = [];
+  for (let n = 0, cursor = ''; n < 5; n++) {
+    const { list, next, back } = await payments(to, { cursor, limit: 200 });
+    all.push(...list);
+    // An hour's margin, because `since` comes from someone's own clock.
+    if (!next || back < since - 36e5) break;
+    cursor = next;
+  }
+  return all;
 }
 const USDC_ISSUER = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
 

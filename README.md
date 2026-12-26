@@ -100,8 +100,8 @@ exchange address and memo. Both happen in the buyer's browser. The second paymen
 before the stub pays out and never expires, so the relay can finish the trip but can't
 change where it goes. To an exchange it is an ordinary USDC payment with a memo.
 
-The relay writes that payment down before the stub pays out, and keeps sending it until the exchange has
-the money, even if the buyer has closed the page. The buyer's browser can also sign it again and finish it,
+The relay writes that payment down before the stub pays out, and keeps trying to send it for about a
+week, even if the buyer has closed the page. The buyer's browser can also sign it again and finish it,
 right then or on the next visit. A stranger can't jam it by sending money to the one-time
 account: the payment and the closing are separate transactions. `node e2e.mjs dust` tries.
 

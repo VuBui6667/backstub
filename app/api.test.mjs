@@ -484,6 +484,106 @@ test('strangers can’t take the buyer’s place for notifications', { timeout: 
   assert.equal((await post('watch', { id: stub, ...phone('late') })).status, 423, 'still full');
 });
 
+test('a stranger’s link for a stub adds no more than a device, and takes none away', { timeout: 120000 }, async () => {
+  const { testPayment, testSeller } = await import('./testing.mjs'),
+    { backstub } = await import('./sdk/index.mjs');
+  const seller = await testSeller(),
+    payment = await testPayment(seller.publicKey(), '5'),
+    k = key();
+  const { stub } = await backstub({ contract, shop: seller }).open({ order: payment, paid: 5_0000000n, key: k });
+  const buyer = phone('buyer-first');
+  assert.equal((await post('watch', { id: stub, ...buyer })).status, 200);
+  for (let n = 0; n < 2; n++) {
+    const token = crypto.randomBytes(16).toString('hex');
+    await post('offer', { token, name: 'Mine', by: seller.publicKey(), asks: '10000000', memo: '1234567' });
+    for (let d = 0; d < 3; d++) await post('watch', { token, ...phone(`stranger${n}${d}`) });
+    await post('accept', { token, key: k });
+    assert.equal((await post('ready', { token, id: stub })).status, 200);
+  }
+  // It's full now, and the buyer's device is still one of the five: a sixth is turned away, theirs isn't new.
+  assert.equal((await post('watch', { id: stub, ...phone('sixth') })).status, 423);
+  assert.equal((await post('watch', { id: stub, ...buyer })).status, 200);
+});
+
+test('only the opening that the relay gave out gets its signature', { timeout: 60000 }, async () => {
+  const hop = S.Keypair.random(),
+    account = hop.publicKey(),
+    { xdr } = await post('hop', { account }),
+    given = S.TransactionBuilder.fromXDR(xdr, NET);
+  const { openAccount } = await import('./sdk/exchange.mjs');
+  const change = ({ seq = given.sequence, memo, more, fee = '100000', bounds = given.timeBounds }) => {
+    const b = new S.TransactionBuilder(new S.Account(given.source, String(BigInt(seq) - 1n)), {
+      fee,
+      networkPassphrase: NET,
+      timebounds: bounds,
+    });
+    openAccount({ relay: conf.relay, account, asset: USDC }).forEach(o => b.addOperation(o));
+    if (memo) b.addMemo(S.Memo.text(memo));
+    more?.(b);
+    const t = b.build();
+    t.sign(hop);
+    return post('openHop', { id, account, xdr: t.toXDR() });
+  };
+  const jump = String(BigInt(given.sequence) + 1000000n);
+  for (const c of [
+    { seq: jump, more: b => b.setMinAccountSequence('0') },
+    { more: b => b.setMinAccountSequence('0') },
+    { memo: 'hello' },
+    { fee: '90000' },
+    { bounds: { minTime: '0', maxTime: '0' } },
+    { bounds: { minTime: '0', maxTime: String(Math.floor(Date.now() / 1000) + 86400) } },
+  ])
+    assert.equal((await change(c)).status, 400, JSON.stringify(c));
+  assert.notEqual((await change({})).status, 400, 'as it was given out');
+});
+
+test('a busy seller’s older payments are still found', async () => {
+  const { build } = await import('esbuild'),
+    { outputFiles } = await build({
+      entryPoints: [new URL('./web/ui.mjs', import.meta.url).pathname],
+      bundle: true,
+      write: false,
+      format: 'esm',
+      loader: { '.html': 'text' },
+    });
+  const { paymentsSince } = await import(
+      'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+    ),
+    real = globalThis.fetch,
+    now = Date.now();
+  let asked = 0;
+  // One payment a minute, newest first. The one that matters is number 450.
+  globalThis.fetch = async u => {
+    const from = Number(new URL(u).searchParams.get('cursor') || 0);
+    asked++;
+    const records = Array.from({ length: 200 }, (_, n) => ({
+      transaction_successful: true,
+      transaction_hash: String(from + n),
+      to: 'me',
+      from: 'you',
+      asset_code: 'USDC',
+      asset_issuer: USDC.issuer,
+      amount: '1.0000000',
+      created_at: new Date(now - (from + n) * 6e4).toISOString(),
+      transaction: { memo: from + n === 450 ? 'mine' : '' },
+      paging_token: String(from + n + 1),
+    }));
+    return new Response(JSON.stringify({ _embedded: { records } }));
+  };
+  try {
+    assert.equal((await paymentsSince('me', now - 455 * 6e4)).filter(p => p.memo === 'mine').length, 1);
+    assert.equal(asked, 3);
+    asked = 0;
+    await paymentsSince('me');
+    assert.equal(asked, 1, 'nothing old to look for');
+    asked = 0;
+    await paymentsSince('me', 0);
+    assert.equal(asked, 5, 'never without an end');
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 test('a stranger’s link can’t notify a seller, their own can', local, async () => {
   const { backstub } = await import('./sdk/index.mjs');
   const shop = S.Keypair.random(),

@@ -27,7 +27,7 @@ import {
   logo,
   pager,
   paint,
-  payments,
+  paymentsSince,
   post,
   random,
   range,
@@ -83,10 +83,31 @@ const place = () => 'backstub-desk-' + me.address;
 const text = o =>
   JSON.stringify(o, (k, v) => (k === 'now' || k === 'ask' ? undefined : typeof v === 'bigint' ? String(v) : v));
 function save(...changed) {
-  for (const o of changed) o.rev = Date.now();
+  const have = new Map(S.orders.map(o => [o.token, o]));
+  for (const o of changed) {
+    o.rev = Date.now();
+    have.set(o.token, o);
+  }
+  S.orders = [...have.values()];
+  // Another tab may have saved something since. Writing only what this one knows would lose it.
+  merge(stored(place(), []));
   localStorage.setItem(place(), text(S.orders));
   if (changed.length) sync(changed);
 }
+/** Takes in orders from elsewhere. The latest copy of each one stays. */
+function merge(orders) {
+  const have = new Map(S.orders.map(o => [o.token, o]));
+  for (const o of orders) {
+    const old = have.get(o.token);
+    if (!old || (o.rev ?? 0) > (old.rev ?? 0)) have.set(o.token, { ...o, now: old?.now });
+  }
+  S.orders = [...have.values()].sort((a, b) => b.at - a.at);
+}
+addEventListener('storage', e => {
+  if (!me || e.key !== place()) return;
+  merge(stored(place(), []));
+  draw();
+});
 const note = (o, t, h) => (o.log = [...(o.log ?? []), [t, Date.now(), h ?? '']].slice(-30));
 
 // ---- who is here ----
@@ -141,12 +162,7 @@ async function sync(changed) {
     for (let i = 0; i < changed.length || !i; i += 20) {
       const { orders } = await desk.post('orders', { put: JSON.parse(text(changed.slice(i, i + 20))) });
       if (me !== mine) return;
-      const have = new Map(S.orders.map(o => [o.token, o]));
-      for (const o of orders) {
-        const old = have.get(o.token);
-        if (!old || o.rev > (old.rev ?? 0)) have.set(o.token, { ...o, now: old?.now });
-      }
-      S.orders = [...have.values()].sort((a, b) => b.at - a.at);
+      merge(orders);
     }
     save();
   } catch (e) {
@@ -768,7 +784,7 @@ const acts = {
   async open(v) {
     const o = by(v);
     // The rest may have come in since the screen was drawn. The stub has to cover it too.
-    if (o.asks) S.pays = (await payments(me.address, { limit: 200 })).list;
+    if (o.asks) S.pays = await paymentsSince(me.address, o.at);
     const all = came(o);
     // The first payment's hash names the stub. Anything that came with it counts as paid.
     const order = o.asks ? (o.order ??= all[0].hash) : o.payment,
@@ -1017,7 +1033,9 @@ async function look(now) {
   const mine = me;
   looking = 1;
   try {
-    const [{ list }] = await Promise.all([payments(me.address, { limit: 200 }), funds(), loadAsks().catch(() => {})]);
+    // Back to the oldest order that still waits for its payment.
+    const since = Math.min(Date.now(), ...S.orders.filter(o => o.asks && !o.stub).map(o => o.at));
+    const [list] = await Promise.all([paymentsSince(me.address, since), funds(), loadAsks().catch(() => {})]);
     if (me !== mine) return;
     S.pays = list;
     const fresh = S.orders.filter(o => !o.stub && !o.key).slice(0, 12);

@@ -20,7 +20,7 @@ import {
   offline,
   openOutside,
   paint,
-  payments,
+  paymentsSince,
   post,
   receipt,
   ring,
@@ -196,8 +196,9 @@ async function look() {
   if (!o.key && !me) return show(inApp() ? 'app' : 'save');
   if (!o.asks) return show('saved');
   try {
-    const { list } = await payments(o.by);
-    const came = list.filter(p => p.memo === o.memo);
+    const came = (await paymentsSince(o.by, o.at)).filter(p => p.memo === o.memo);
+    // Payments don't go away. If they're too far back to see now, this page still knows.
+    if (S.got && !came.length) return show(S.screen);
     S.got = came.reduce((n, p) => n + p.amount, 0n);
     S.last = came[0];
   } catch {

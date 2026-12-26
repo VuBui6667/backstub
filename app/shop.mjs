@@ -649,7 +649,13 @@ const api = {
       await book.put(k, now.stub ? { ...now, more: [...(now.more ?? []), id].slice(-9) } : { ...now, stub: id });
     });
     const waiting = await book.get('watch:' + token);
-    if (waiting && !o.stub) await book.put('watch:' + id, waiting);
+    // Anyone can make a link for a stub, so this adds devices and never takes one away.
+    if (waiting && !o.stub)
+      await inLine('watch' + id, async () => {
+        const all = (await book.get('watch:' + id)) ?? [],
+          more = waiting.filter(d => !all.some(x => x.endpoint === d.endpoint));
+        await book.put('watch:' + id, [...all, ...more.map(({ mine, ...d }) => d)].slice(0, Math.max(5, all.length)));
+      });
     if (waiting && !o.stub) tell(token, { ready: 1, id });
     if (o.stub) news(id);
     return {};
@@ -850,14 +856,8 @@ const api = {
   async openHop({ id, account: a, xdr, sig }) {
     const h = account(a),
       theirs = parse(xdr);
-    const want = JSON.stringify(hopOps(h).map(o => o.toXDR('base64')));
     const lane = hopLanes.find(k => k.publicKey() === theirs.source);
-    if (
-      !lane ||
-      Number(theirs.fee) > 400000 ||
-      JSON.stringify(theirs.toEnvelope().v1.tx.operations.map(o => o.toXDR('base64'))) !== want
-    )
-      throw new Say('Bad request.');
+    if (!lane || !ourOpening(theirs, h)) throw new Say('Bad request.');
     // Each one ties up some of the relay's XLM, so it has to be for a refund that is
     // waiting. The page asks for one while the buyer still reads what they'll approve,
     // which saves them a wait. Those few are first come, first served. A stranger can
@@ -999,6 +999,22 @@ async function approved(s, ask, sig) {
   return (
     !!pub && subtle.verify(how, pub, raw, Buffer.concat([auth, crypto.createHash('sha256').update(client).digest()]))
   );
+}
+/**
+ * Whether this is a transaction that `hop` gave out. It's built again and compared as a whole, because
+ * a field nobody looked at, such as a jump in the sequence number, could put our account out of use.
+ */
+function ourOpening(tx, h) {
+  const { minTime = '0', maxTime = '0' } = tx.timeBounds ?? {},
+    left = Number(maxTime) - Date.now() / 1000;
+  if (minTime !== '0' || left < 0 || left > 120) return false;
+  const again = new S.TransactionBuilder(new S.Account(tx.source, String(BigInt(tx.sequence) - 1n)), {
+    fee: '100000',
+    networkPassphrase: NET,
+    timebounds: { minTime, maxTime },
+  });
+  hopOps(h).forEach(o => again.addOperation(o));
+  return Buffer.from(again.build().hash()).equals(Buffer.from(tx.hash()));
 }
 const hopOps = h => openAccount({ relay: relay.publicKey(), account: h, asset: USDC });
 function parse(xdr) {
