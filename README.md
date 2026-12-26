@@ -11,7 +11,27 @@ can get lost. Backstub lets the shop refund a stub instead, and only the buyer's
 
 > Backstub runs on Stellar's test network, where the money isn't real. It has not been audited.
 
-Built for Stellar Hacks: Full Orbit.
+## Check it yourself in two minutes
+
+1. [Open the demo](https://backstub.pages.dev) on a device with a fingerprint, face or PIN lock. You don't need a wallet.
+2. Buy the lamp, save the stub, then refund it as the shop.
+3. **Try to steal the refund, three ways.** Your browser runs each attack against the live contract, and the contract refuses it.
+4. Collect the refund to an exchange account and follow the link to the payment on Stellar.
+
+| | |
+|---|---|
+| **Real, on testnet** | The USDC payments, the contract, the passkey check, and the payment to the exchange with its memo |
+| **Stand-ins** | The exchange is a test account we control, and the shops are made up. The attacks are simulations on Stellar's public server, so no transaction is sent. |
+| **Not done yet** | A real exchange, mainnet, and an audit |
+
+Built for Stellar Hacks: Full Orbit. Where to look for each thing it's judged on:
+
+| | |
+|---|---|
+| **Working product** | [The contract pays a refund](https://stellar.expert/explorer/testnet/tx/91c8b63d447c18f9023355063e8db9e1c478df06078f31f40c5967f2609ce514), and five seconds later [it arrives with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828). [The Refund Desk](https://backstub.pages.dev/desk) has a test account one click away. |
+| **Innovation** | [How a refund reaches an exchange](#how-a-refund-reaches-an-exchange) when a contract can't add a memo itself |
+| **Market fit** | [Why refunds get lost](#why-refunds-get-lost), and [what shops do today](#why-not-just-ask-for-an-address) |
+| **Code quality** | [The contract](contract/src/lib.rs), [its tests](contract/src/test.rs), and [browser tests of whole journeys](.github/workflows/test.yml) that run on testnet |
 
 ## Why refunds get lost
 
@@ -36,6 +56,7 @@ the service changes the address. A stub has no address to change.
 | Instead of a stub | What goes wrong |
 |---|---|
 | Send the buyer a link to type an address into, as [BVNK](https://docs.bvnk.com/bvnk/use-cases/stablecoin-payments-for-platforms/auto-refund-payments/) does, or confirm it by email, as [CoinGate](https://coingate.com/blog/post/how-crypto-refunds-work) does | This is easier, and fine for many shops. But whoever gets the link, or into the inbox or the shop's back office, can put in an address of their own. A stub was locked to the buyer's device when they paid. |
+| Remind the shop to ask, as [Tillstone](https://github.com/3emshh/tillstone), a BTCPay Server plugin for Stellar, does when a customer paid from an exchange | This stops refunds to the exchange's shared address. But the shop still types in the address, so whoever controls the shop's account or the buyer's inbox can choose it. |
 | Refund the address that paid, and let the buyer ask the exchange for it | BVNK says the money lands in "the exchange's pooled account", and the buyer "must submit the transaction hash to their exchange". The buyer has to know that, and the exchange has to help. |
 | Ask for a refund address at checkout, as in Circle's [Refund Protocol](https://www.circle.com/blog/refund-protocol-non-custodial-dispute-resolution-for-stablecoin-payments) | Circle says this "may be more difficult than it seems", because the customer may not have a wallet of their own. A passkey needs neither a wallet nor an address. |
 | Send the refund to a passkey wallet, as the [Stellar Disbursement Platform](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/embedded-wallets) can | Those wallets "cannot send directly to exchanges". A stub can, with the memo. |

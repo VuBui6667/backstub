@@ -71,7 +71,7 @@ const V = [
         ]
       : [
           'Crypto refunds that reach the buyer',
-          'Pay from an exchange and a refund can get lost on its way back. Buy this lamp, return it, and see how a stub fixes that.',
+          'Pay from an exchange and a refund can get lost on its way back. Buy this lamp, get a refund, then try to steal it.',
           `<div class="acts">${btn('Pay 120.00 USDC', 'buy', '', { busy: S.busy === 'buy', say: 'Paying on Stellar…' })}<p class="p sm mid">A real transaction on Stellar’s test network. The money isn’t real.</p>${fault(S.err)}</div>`,
         ],
   () => [
