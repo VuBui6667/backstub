@@ -208,8 +208,19 @@ try {
       });
       p.key = key.publicKey();
     }
-    await p.goto(url + 'desk');
+    await p.goto(url + (live ? 'desk' : 'desk?test'));
     await shot(p, 'start');
+    if (mode === 'desk') {
+      // The desk opens with real money. The test account is one click away from there.
+      const three = await (await person()).newPage();
+      await three.goto(url + 'desk');
+      if (!three.url().endsWith('/live/desk')) throw new Error('opens ' + three.url());
+      await shot(three, 'real');
+      await three.locator('a', { hasText: 'Try it with test money' }).click();
+      await h1(three, 'Add your first order');
+      say('real money first, a test account in one click');
+      await three.close();
+    }
     const tap = (a, v) =>
       p
         .locator(`[data-a="${a}"]${v ? `[data-v="${v}"]` : ''}`)
@@ -329,7 +340,7 @@ try {
       // The same account in a clean browser gets its orders back.
       const secret = await p.evaluate(() => localStorage.getItem('backstub-desk-test'));
       const two = await (await person()).newPage();
-      await two.goto(url + 'desk');
+      await two.goto(url + 'desk?test');
       await two.evaluate(s => {
         localStorage.setItem('backstub-desk-test', s);
         sessionStorage.setItem('backstub-desk', 'test');

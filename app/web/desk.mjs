@@ -267,7 +267,7 @@ const nav = cls => {
     .join('')}</nav>`;
 };
 const bar = () =>
-  `<header class="bar">${logo()}<b>Refund Desk</b>${NET.live ? '<span class="real">Real money</span>' : ''}${me ? nav('tabs2') : ''}<div class="end">${me ? `<button type="button" class="acc" data-a="dlg" data-v="account" aria-label="Your account, ${short(me.address)}">${icon('wal').replace('class="i"', 'class="i ph"')}<span>${short(me.address)}</span>${icon('down')}</button>` : '<a href="' + (NET.live ? '../' : './') + '">About Backstub</a>'}</div></header>`;
+  `<header class="bar">${logo()}<b>Refund Desk</b>${NET.live ? '' : '<span class="net">Test money</span>'}${me ? nav('tabs2') : ''}<div class="end">${me ? `<button type="button" class="acc" data-a="dlg" data-v="account" aria-label="Your account, ${short(me.address)}">${icon('wal').replace('class="i"', 'class="i ph"')}<span>${short(me.address)}</span>${icon('down')}</button>` : '<a href="' + (NET.live ? '../' : './') + '">About Backstub</a>'}</div></header>`;
 const money = (n, sub) => `<div><div class="big">${usdc(n)}<small>USDC</small></div><p class="p">${sub}</p></div>`;
 const activity = l =>
   `<div class="log"><h3>Activity</h3><ol>${l.map(([t, at, h]) => `<li><span>${esc(t)}${h ? `. <a href="${TX + esc(h)}" target="_blank" rel="noopener">See it on Stellar</a>` : ''}</span><span class="num">${time(at)}</span></li>`).join('')}</ol></div>`;
@@ -487,7 +487,7 @@ function requestsView() {
   }</div></section><section class="det" aria-label="Request">${cur ? reqDetail(cur) : ''}</section></main>`;
 }
 const START = () =>
-  `<main class="start"><div><h1 tabindex="-1">Refunds that find the buyer</h1><p class="p">When someone pays you from an exchange, the address that paid isn’t theirs. Send refunds to a stub that only they can open.</p><div class="acts">${btn('Connect wallet', 'wallet', '', { busy: S.busy === 'wallet', off: S.busy, say: 'Connecting…' })}${NET.live ? btn('Try it with test money', '', 's', { href: '../desk' }) : btn('Try it with a test account', 'test', 's', { busy: S.busy === 'test', off: S.busy, say: 'Making an account…' })}${S.dlg ? '' : fault(S.err)}</div><p class="p sm">${NET.live ? 'This is real USDC, up to 20 per order, because the contract isn’t audited yet. Opening a stub and refunding it costs your wallet about 0.12 XLM.' : 'Runs on Stellar’s test network, so the money isn’t real.'} Your wallet approves every refund. Backstub never sees its key.</p>${NET.live ? '' : '<p class="p sm"><a href="live/desk">Use it with real money</a></p>'}</div><div class="blue">${receipt(ln('<b>Refund stub</b>', '<b>Order 1042</b>') + ln('Paid from an exchange', '120.00') + '<hr>' + ln('Saved by the buyer') + ln('Refunded by you', '60.00'), 'USDC waiting', '60.00')}</div></main>`;
+  `<main class="start"><div><h1 tabindex="-1">Refunds that find the buyer</h1><p class="p">When someone pays you from an exchange, the address that paid isn’t theirs. Send refunds to a stub that only they can open.</p><div class="acts">${btn('Connect wallet', 'wallet', '', { busy: S.busy === 'wallet', off: S.busy, say: 'Connecting…' })}${NET.live ? btn('Try it with test money', '', 's', { href: '../desk?test=go' }) : btn('Try it with a test account', 'test', 's', { busy: S.busy === 'test', off: S.busy, say: 'Making an account…' })}${S.dlg ? '' : fault(S.err)}</div><p class="p sm">${NET.live ? 'This is real USDC, up to 20 per order, because the contract isn’t audited yet. Opening a stub and refunding it costs your wallet about 0.12 XLM.' : 'Runs on Stellar’s test network, so the money isn’t real.'} Your wallet approves every refund. Backstub never sees its key.</p>${NET.live ? '' : '<p class="p sm"><a href="live/desk">Use it with real money</a></p>'}</div><div class="blue">${receipt(ln('<b>Refund stub</b>', '<b>Order 1042</b>') + ln('Paid from an exchange', '120.00') + '<hr>' + ln('Saved by the buyer') + ln('Refunded by you', '60.00'), 'USDC waiting', '60.00')}</div></main>`;
 
 // ---- dialogs ----
 const dh = t => `<div class="dh"><h2 id="dt">${t}</h2>${ibtn('x', 'Close', 'close')}</div>`;
@@ -509,7 +509,7 @@ const free = () => {
 };
 const TRY = kind =>
   NET.live
-    ? btn('Try it with test money', '', kind, { href: '../desk' })
+    ? btn('Try it with test money', '', kind, { href: '../desk?test=go' })
     : btn('Try it with a test account', 'test', kind, { busy: S.busy === 'test', say: 'Making an account…' });
 const DLG = {
   new: () =>
@@ -699,7 +699,7 @@ const acts = {
     S.view = v;
     S.open = false;
     S.find = null;
-    history.replaceState(null, '', v === 'requests' ? '#requests' : location.pathname);
+    history.replaceState(null, '', v === 'requests' ? '#requests' : location.pathname + location.search);
     if (v === 'requests' && desk.hasPass()) loadAsks().then(draw, () => {});
   },
   list: () => (S.open = false),
@@ -1098,5 +1098,9 @@ setInterval(() => !document.hidden && !['pay', 'open', 'extra', 'reclaim'].inclu
 document.addEventListener('visibilitychange', () => !document.hidden && look());
 const last = sessionStorage.getItem(ns('backstub-desk'));
 draw();
+// From the desk for real money, one click makes the test account.
+const go = !NET.live && !last && /[?&]test=go/.test(location.search);
+if (go) history.replaceState(null, '', '?test');
+if (go) run('test');
 if (!NET.live && last === 'test' && localStorage.getItem('backstub-desk-test')) run('test');
 if (last === 'wallet') run('wallet');

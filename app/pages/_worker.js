@@ -45,8 +45,9 @@ export default {
   fetch(q, env) {
     const { pathname, search } = new URL(q.url);
     if (/^(\/live)?\/api\//.test(pathname)) return env.SHOP.fetch(q);
-    // The same pages work with real money under /live/, all but the demo.
-    if (/^\/live\/?$/.test(pathname)) return new Response(null, { status: 302, headers: { location: '/live/desk' } });
+    // The same pages work with real money under /live/, all but the demo. The Refund Desk opens there.
+    if (/^\/live\/?$/.test(pathname) || (pathname === '/desk' && !new URLSearchParams(search).has('test')))
+      return new Response(null, { status: 302, headers: { location: '/live/desk' } });
     const path = pathname.replace(/^\/live\//, '/');
     if (Object.hasOwn(pages, path)) return answer(pages[path], 'text/html', 'no-cache');
     if (Object.hasOwn(scripts, path)) {

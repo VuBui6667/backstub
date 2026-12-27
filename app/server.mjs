@@ -42,6 +42,8 @@ const files = {
 export const server = http.createServer(async (q, r) => {
   const url = new URL(q.url, 'http://localhost'),
     real = url.pathname.startsWith('/live/');
+  if (url.pathname === '/desk' && !url.searchParams.has('test'))
+    return r.writeHead(302, { location: '/live/desk' }).end();
   if (real) url.pathname = url.pathname.slice(5);
   const file = q.method === 'GET' && Object.hasOwn(files, url.pathname) && files[url.pathname];
   if (file)

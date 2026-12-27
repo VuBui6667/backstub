@@ -31,7 +31,7 @@ Built for Stellar Hacks: Full Orbit. Where to look for each thing it's judged on
 
 | | |
 |---|---|
-| **Working product** | [The contract pays a refund](https://stellar.expert/explorer/testnet/tx/91c8b63d447c18f9023355063e8db9e1c478df06078f31f40c5967f2609ce514), and five seconds later [it arrives with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828). [The Refund Desk](https://backstub.pages.dev/desk) has a test account one click away, and [works with real USDC](https://backstub.pages.dev/live/desk), up to 20 an order. With real money, [a refund reached Binance](https://stellar.expert/explorer/public/tx/c93db843c481925ec80ae47a736a9026fde428a03c3afb2e2240faf469ca469f). |
+| **Working product** | [The contract pays a refund](https://stellar.expert/explorer/testnet/tx/91c8b63d447c18f9023355063e8db9e1c478df06078f31f40c5967f2609ce514), and five seconds later [it arrives with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828). [The Refund Desk](https://backstub.pages.dev/desk) works with real USDC, up to 20 an order, and has a test account one click away. With real money, [a refund reached Binance](https://stellar.expert/explorer/public/tx/c93db843c481925ec80ae47a736a9026fde428a03c3afb2e2240faf469ca469f). |
 | **Innovation** | [How a refund reaches an exchange](#how-a-refund-reaches-an-exchange) when a contract can't add a memo itself |
 | **Market fit** | [Why refunds get lost](#why-refunds-get-lost), and [what shops do today](#why-not-just-ask-for-an-address) |
 | **Code quality** | [The contract](contract/src/lib.rs), [its tests](contract/src/test.rs), and [browser tests of whole journeys](.github/workflows/test.yml) that run on testnet |
@@ -191,7 +191,8 @@ one click away for trying it.
 
 #### With real money
 
-[The same desk, on mainnet](https://backstub.pages.dev/live/desk), takes real USDC. An order can be up to 20 USDC, because the
+The desk opens on mainnet and takes real USDC. To look around with test money, press **Try it with test money**, or
+open [the test desk](https://backstub.pages.dev/desk?test). An order can be up to 20 USDC, because the
 contract isn't audited. The seller's wallet pays about 0.12 XLM to open a stub and refund it. Our relay pays when the
 buyer collects, which costs it about 0.001 XLM.
 

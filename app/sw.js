@@ -2,18 +2,30 @@
 self.addEventListener('push', e => {
   const { id, amount, declined, left, ready, asked, name, nudge } = e.data.json();
   const [title, body, to] = asked
-    ? ['A buyer asked for a refund', `${asked} USDC${name ? `, ${name}` : ''}.`, './desk#requests']
+    ? ['A buyer asked for a refund', `${asked} USDC${name ? `, ${name}` : ''}.`, './desk?test#requests']
     : nudge
-      ? ['A buyer is waiting for a stub', `They paid for ${nudge}. Open the stub so you can refund them.`, './desk']
+      ? [
+          'A buyer is waiting for a stub',
+          `They paid for ${nudge}. Open the stub so you can refund them.`,
+          './desk?test',
+        ]
       : declined
         ? ['The seller answered', 'They declined your request. See what they said.']
         : ready
           ? ['Your stub is ready', 'If the seller refunds you, the money comes here.']
           : left
-            ? [`${left} days left to collect`, `${amount} USDC is on your stub. After that the seller can take it back.`]
+            ? [
+                `${left} days left to collect`,
+                `${amount} USDC is on your stub. After that the seller can take it back.`,
+              ]
             : ['A refund is waiting', `${amount} USDC is on your stub. Choose where it goes.`];
   e.waitUntil(
-    self.registration.showNotification(title, { body, tag: id ?? to, icon: './icon.png', data: to ?? './stub?stub=' + id }),
+    self.registration.showNotification(title, {
+      body,
+      tag: id ?? to,
+      icon: './icon.png',
+      data: to ?? './stub?stub=' + id,
+    }),
   );
 });
 self.addEventListener('notificationclick', e => {
