@@ -7,7 +7,7 @@ can get lost. Backstub lets the shop refund a stub instead, and only the buyer's
 
 **Who needs a stub?** Only buyers who pay from an exchange. Saving one is an extra tap at checkout. Everyone else pays, and gets refunds, as they do now.
 
-[**Try it live**](https://backstub.pages.dev) · [See it in another app](https://vubui6667.github.io/backstub/example/) · [Open the Refund Desk](https://backstub.pages.dev/desk) · [Watch the video](https://vubui6667.github.io/backstub/) · [See the contract on Stellar](https://stellar.expert/explorer/testnet/contract/CBDP34FGDFJIB3DTXDX4U5F47REWHRDQO744TRULZO42S5KRVBUES4U4) · [See a refund with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828)
+[**Try it live**](https://backstub.pages.dev) · [See it in another app](https://vubui6667.github.io/backstub/example/) · [Open the Refund Desk](https://backstub.pages.dev/desk) · [Watch the video](https://vubui6667.github.io/backstub/) · [See the contract on Stellar](https://testnet.steexp.com/contract/CBDP34FGDFJIB3DTXDX4U5F47REWHRDQO744TRULZO42S5KRVBUES4U4) · [See a refund with its memo](https://testnet.steexp.com/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828)
 
 [![Tests](https://github.com/VuBui6667/backstub/actions/workflows/test.yml/badge.svg)](https://github.com/VuBui6667/backstub/actions/workflows/test.yml)
 
@@ -31,7 +31,7 @@ Built for Stellar Hacks: Full Orbit. Where to look for each thing it's judged on
 
 | | |
 |---|---|
-| **Working product** | [The contract pays a refund](https://stellar.expert/explorer/testnet/tx/91c8b63d447c18f9023355063e8db9e1c478df06078f31f40c5967f2609ce514), and five seconds later [it arrives with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828). [The Refund Desk](https://backstub.pages.dev/desk) works with real USDC, up to 20 an order, and has a test account one click away. With real money, [a refund reached Binance](https://stellar.expert/explorer/public/tx/c93db843c481925ec80ae47a736a9026fde428a03c3afb2e2240faf469ca469f). |
+| **Working product** | [The contract pays a refund](https://testnet.steexp.com/tx/91c8b63d447c18f9023355063e8db9e1c478df06078f31f40c5967f2609ce514), and five seconds later [it arrives with its memo](https://testnet.steexp.com/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828). [The Refund Desk](https://backstub.pages.dev/desk) works with real USDC, up to 20 an order, and has a test account one click away. With real money, [a refund reached Binance](https://steexp.com/tx/c93db843c481925ec80ae47a736a9026fde428a03c3afb2e2240faf469ca469f). |
 | **Innovation** | [How a refund reaches an exchange](#how-a-refund-reaches-an-exchange) when a contract can't add a memo itself |
 | **Market fit** | [Why refunds get lost](#why-refunds-get-lost), and [what shops do today](#why-not-just-ask-for-an-address) |
 | **Code quality** | [The contract](contract/src/lib.rs), [its tests](contract/src/test.rs), and [browser tests of whole journeys](.github/workflows/test.yml) that run on testnet |
@@ -43,14 +43,14 @@ we used [a small page of our own](mainnet). The second time, a day later, the wh
 
 | | First, 7 USDC | Refund Desk, 5 USDC |
 |---|---|---|
-| 1. Binance pays the shop | [payment](https://stellar.expert/explorer/public/tx/60420225a707fd5b85d1e99ed7fc1ab935bc9a09037af77ae7a2b13bc9a10fbb) | [payment](https://stellar.expert/explorer/public/tx/f4b031cecfe81b704d36f58f2b8992ee4df85448eb83158846b520f85d8833a5) |
-| 2. The shop refunds the stub, and the contract holds it | [refund](https://stellar.expert/explorer/public/tx/d018b48efaf7ea1ed9c80d32657e8e9d0c6b7e221c048868dc5eeec583f03d1c) | [refund](https://stellar.expert/explorer/public/tx/248dc5b66b1d89b3fc8bef58391a0db3c574ee0b3c354083927a145915dbd8f1) |
-| 3. A passkey approves, and the stub pays a one-time account | [collected](https://stellar.expert/explorer/public/tx/17dcafbc81106fee625b10457d652ec42c87174870d0b1345de5d8d61de09b3b) | [collected](https://stellar.expert/explorer/public/tx/71e81b39e2807cd83a77fab74811752f66c7a4e1129d84d23842e6f8449f01b7) |
-| 4. Seconds later, it reaches Binance's deposit address with the memo | [arrived](https://stellar.expert/explorer/public/tx/c93db843c481925ec80ae47a736a9026fde428a03c3afb2e2240faf469ca469f) | [arrived](https://stellar.expert/explorer/public/tx/4ba2eb24c8aeb632dfdde682211ba1e7754210d241de5bb477603741c8828c6a) |
+| 1. Binance pays the shop | [payment](https://steexp.com/tx/60420225a707fd5b85d1e99ed7fc1ab935bc9a09037af77ae7a2b13bc9a10fbb) | [payment](https://steexp.com/tx/f4b031cecfe81b704d36f58f2b8992ee4df85448eb83158846b520f85d8833a5) |
+| 2. The shop refunds the stub, and the contract holds it | [refund](https://steexp.com/tx/d018b48efaf7ea1ed9c80d32657e8e9d0c6b7e221c048868dc5eeec583f03d1c) | [refund](https://steexp.com/tx/248dc5b66b1d89b3fc8bef58391a0db3c574ee0b3c354083927a145915dbd8f1) |
+| 3. A passkey approves, and the stub pays a one-time account | [collected](https://steexp.com/tx/17dcafbc81106fee625b10457d652ec42c87174870d0b1345de5d8d61de09b3b) | [collected](https://steexp.com/tx/71e81b39e2807cd83a77fab74811752f66c7a4e1129d84d23842e6f8449f01b7) |
+| 4. Seconds later, it reaches Binance's deposit address with the memo | [arrived](https://steexp.com/tx/c93db843c481925ec80ae47a736a9026fde428a03c3afb2e2240faf469ca469f) | [arrived](https://steexp.com/tx/4ba2eb24c8aeb632dfdde682211ba1e7754210d241de5bb477603741c8828c6a) |
 
 <img src="docs/binance.png" alt="Binance's deposit page: +7 USDC, completed, with the same transaction ID as the first refund's step 4" width="300">
 
-Binance credited both to the account that paid. The picture shows the first one, under the same transaction ID as step 4. [The contract there](https://stellar.expert/explorer/public/contract/CDKRWA335STEGQRDYN4P5XGY7CVCFIEYJQHUXDWDWXZRMRWBOWXPFB5T) has the same code as the one on testnet.
+Binance credited both to the account that paid. The picture shows the first one, under the same transaction ID as step 4. [The contract there](https://steexp.com/contract/CDKRWA335STEGQRDYN4P5XGY7CVCFIEYJQHUXDWDWXZRMRWBOWXPFB5T) has the same code as the one on testnet.
 
 We played both the buyer and the shop, so this shows that it works, not that anyone needs it. From the payment to step 4, the second order took under three minutes. It cost the shop 0.08 XLM and our relay 0.001 XLM.
 

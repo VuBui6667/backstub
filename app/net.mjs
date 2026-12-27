@@ -8,7 +8,7 @@ export const TEST = {
   rpc: 'https://soroban-testnet.stellar.org',
   horizon: 'https://horizon-testnet.stellar.org',
   issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
-  explorer: 'https://stellar.expert/explorer/testnet/tx/',
+  explorer: 'https://testnet.steexp.com/tx/',
 };
 export const REAL = {
   live: true,
@@ -18,7 +18,7 @@ export const REAL = {
   rpc: 'https://mainnet.sorobanrpc.com',
   horizon: 'https://horizon.stellar.org',
   issuer: 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN',
-  explorer: 'https://stellar.expert/explorer/public/tx/',
+  explorer: 'https://steexp.com/tx/',
 };
 /** Everything /live/ does, but with test money, so the tests can go through it. */
 export const REHEARSAL = { ...TEST, live: true, cap: REAL.cap };

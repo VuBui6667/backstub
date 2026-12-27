@@ -6,7 +6,7 @@ import { USDC, testPayment, testSeller } from '../testing.mjs';
 import { contract } from '../contract.json';
 
 const site = new URLSearchParams(location.search).get('site') ?? 'https://backstub.pages.dev';
-const TX = 'https://stellar.expert/explorer/testnet/tx/';
+const TX = 'https://testnet.steexp.com/tx/';
 const S = {};
 const WHY = {
   returned: 'I sent it back',

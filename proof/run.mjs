@@ -8,7 +8,7 @@ import { S, NET, USDC, rpc, horizon, HZ, units, get, sleep, submit, classic, sor
 const k = JSON.parse(fs.readFileSync('.testnet.json'));
 const [shop, relay, exchange] = [k.shop, k.relay, k.exchange].map(s => S.Keypair.fromSecret(s));
 const say = (...a) => console.log(...a), out = {};
-const link = h => `https://stellar.expert/explorer/testnet/tx/${h}`;
+const link = h => `https://testnet.steexp.com/tx/${h}`;
 
 let id = process.env.CONTRACT;
 if (!id) {

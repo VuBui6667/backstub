@@ -447,7 +447,7 @@ function step() {
 let last = '';
 function draw() {
   const [n, h, body] = step();
-  const html = `<div class="net ${TEST ? 't' : ''}">${TEST ? 'TESTNET, not real money' : 'REAL MONEY. The contract is not audited, so use a small amount'}</div><p class="n">Step ${n} of 10</p><h1>${h}</h1>${body}${err ? `<p class="err" role="alert">${esc(err)}</p>` : ''}${st.tx?.length ? `<h3>Done so far</h3><ul>${st.tx.map(([t, x]) => `<li>${esc(t)} <a href="https://stellar.expert/explorer/${C.ex}/tx/${x}" target="_blank" rel="noopener">see it</a></li>`).join('')}</ul>` : ''}${st.saved ? `<button class="l" data-a="backup">Download the key file again</button>` : ''}`;
+  const html = `<div class="net ${TEST ? 't' : ''}">${TEST ? 'TESTNET, not real money' : 'REAL MONEY. The contract is not audited, so use a small amount'}</div><p class="n">Step ${n} of 10</p><h1>${h}</h1>${body}${err ? `<p class="err" role="alert">${esc(err)}</p>` : ''}${st.tx?.length ? `<h3>Done so far</h3><ul>${st.tx.map(([t, x]) => `<li>${esc(t)} <a href="https://${TEST ? 'testnet.' : ''}steexp.com/tx/${x}" target="_blank" rel="noopener">see it</a></li>`).join('')}</ul>` : ''}${st.saved ? `<button class="l" data-a="backup">Download the key file again</button>` : ''}`;
   if (html === last) return;
   const at = document.activeElement?.id,
     a = document.activeElement?.selectionStart,
