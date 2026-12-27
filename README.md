@@ -23,7 +23,7 @@ can get lost. Backstub lets the shop refund a stub instead, and only the buyer's
 | | |
 |---|---|
 | **Real, on testnet** | The USDC payments, the contract, the passkey check, and the payment to the exchange with its memo |
-| **Real, with real money** | [Two refunds, of 7 and 5 USDC](#tried-with-a-real-exchange), paid from Binance and sent back there |
+| **Real, with real money** | [Two refunds, of 7 and 5 USDC](#tried-with-a-real-exchange), paid from Binance and credited back there |
 | **Stand-ins** | In the demo, the exchange is a test account we control, and the shops are made up. The attacks are simulations on Stellar's public server, so no transaction is sent. |
 | **Not done yet** | An audit, other exchanges, and real shops |
 
@@ -50,7 +50,7 @@ we used [a small page of our own](mainnet). The second time, a day later, the wh
 
 <img src="docs/binance.png" alt="Binance's deposit page: +7 USDC, completed, with the same transaction ID as the first refund's step 4" width="300">
 
-Binance credited the first one to the account that paid, under the same transaction ID as step 4. [The contract there](https://stellar.expert/explorer/public/contract/CDKRWA335STEGQRDYN4P5XGY7CVCFIEYJQHUXDWDWXZRMRWBOWXPFB5T) has the same code as the one on testnet.
+Binance credited both to the account that paid. The picture shows the first one, under the same transaction ID as step 4. [The contract there](https://stellar.expert/explorer/public/contract/CDKRWA335STEGQRDYN4P5XGY7CVCFIEYJQHUXDWDWXZRMRWBOWXPFB5T) has the same code as the one on testnet.
 
 We played both the buyer and the shop, so this shows that it works, not that anyone needs it. From the payment to step 4, the second order took under three minutes. It cost the shop 0.08 XLM and our relay 0.001 XLM.
 
