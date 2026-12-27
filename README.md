@@ -31,7 +31,7 @@ Built for Stellar Hacks: Full Orbit. Where to look for each thing it's judged on
 
 | | |
 |---|---|
-| **Working product** | [The contract pays a refund](https://stellar.expert/explorer/testnet/tx/91c8b63d447c18f9023355063e8db9e1c478df06078f31f40c5967f2609ce514), and five seconds later [it arrives with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828). [The Refund Desk](https://backstub.pages.dev/desk) has a test account one click away. With real money, [a refund reached Binance](https://stellar.expert/explorer/public/tx/c93db843c481925ec80ae47a736a9026fde428a03c3afb2e2240faf469ca469f). |
+| **Working product** | [The contract pays a refund](https://stellar.expert/explorer/testnet/tx/91c8b63d447c18f9023355063e8db9e1c478df06078f31f40c5967f2609ce514), and five seconds later [it arrives with its memo](https://stellar.expert/explorer/testnet/tx/72dc500782caff6fe811d246a68ed8fded66d65a75566741e752d03e4b653828). [The Refund Desk](https://backstub.pages.dev/desk) has a test account one click away, and [works with real USDC](https://backstub.pages.dev/live/desk), up to 20 an order. With real money, [a refund reached Binance](https://stellar.expert/explorer/public/tx/c93db843c481925ec80ae47a736a9026fde428a03c3afb2e2240faf469ca469f). |
 | **Innovation** | [How a refund reaches an exchange](#how-a-refund-reaches-an-exchange) when a contract can't add a memo itself |
 | **Market fit** | [Why refunds get lost](#why-refunds-get-lost), and [what shops do today](#why-not-just-ask-for-an-address) |
 | **Code quality** | [The contract](contract/src/lib.rs), [its tests](contract/src/test.rs), and [browser tests of whole journeys](.github/workflows/test.yml) that run on testnet |
@@ -51,7 +51,7 @@ On 26 December 2026 we sent 7 USDC through the contract on Stellar's main networ
 
 Binance credited it to the account that paid, under the same transaction ID as step 4. [The contract there](https://stellar.expert/explorer/public/contract/CDKRWA335STEGQRDYN4P5XGY7CVCFIEYJQHUXDWDWXZRMRWBOWXPFB5T) has the same code as the one on testnet.
 
-This was one payment, and we played both the buyer and the shop. We used [a small page of our own](mainnet), built on the same package, because the demo and the Refund Desk only run on testnet.
+This was one payment, and we played both the buyer and the shop. We used [a small page of our own](mainnet), built on the same package, because the Refund Desk only ran on testnet then. It [takes real USDC now](#with-real-money).
 
 ## Why refunds get lost
 
@@ -189,6 +189,16 @@ Buyers can ask for a refund from their stub, and the seller refunds or declines 
 refund takes an amount and one approval in the wallet. Backstub never holds their key. A test account is
 one click away for trying it.
 
+#### With real money
+
+[The same desk, on mainnet](https://backstub.pages.dev/live/desk), takes real USDC. An order can be up to 20 USDC, because the
+contract isn't audited. The seller's wallet pays about 0.12 XLM to open a stub and refund it. Our relay pays when the
+buyer collects, which costs it about 0.001 XLM.
+
+The relay holds only a few XLM, so it has limits. It pays for at most 10 transactions a day on one stub, and lends XLM
+to a one-time account only after the buyer's passkey has approved that refund. When it runs low, refunds wait on their
+stubs. Real and test money have separate servers, keys and lists. [`net.mjs`](app/net.mjs) has both sets of addresses.
+
 ### Underneath
 
 The shop makes two contract calls:
@@ -269,12 +279,12 @@ They cover the normal path, a connection lost while the money is moving, a buyer
 way, a stranger who tries to jam the transfer, a refund made on another computer, two stubs in two
 tabs, refunds that arrive while the buyer is collecting, two devices collecting at once, notifications,
 a lost first device, an app on another website, refund requests, payments that arrive short, twice or without a memo,
-and the Refund Desk with a test account and with a wallet.
+and the Refund Desk with a test account and with a wallet. One goes through the pages for real money, on testnet.
 The wallet there is a stand-in that speaks the Varial extension's messages. The server tests send a notification through Mozilla's real push service. GitHub runs all of them on every push.
 
 ## Limits
 
-- **Not audited, and tried only once with real money.** That was [one refund to Binance](#tried-with-a-real-exchange). Other exchanges may credit a refund differently. The demo and the Refund Desk run on testnet.
+- **Not audited, and tried only once with real money.** That was [one refund to Binance](#tried-with-a-real-exchange). Other exchanges may credit a refund differently. The demo runs on testnet. The Refund Desk works with real money too, and no whole order has gone through it there yet.
   One physical phone has been through the whole journey. The tests use Chromium's virtual passkeys.
 - **The page has to be honest.** A passkey prompt doesn't show the destination, so whoever
   controls the page could show one address and ask for a signature on another. For real use
@@ -304,7 +314,7 @@ The wallet there is a stand-in that speaks the Varial extension's messages. The 
   A deposit address that starts with M has the memo inside and needs none. Kraken gives those out for XLM.
 - **A stranger can make the relay lend out XLM.** Each one-time account borrows about 1 XLM until it's closed,
   and stub IDs are public. The relay opens at most 60 an hour before a passkey has signed, for all stubs together.
-  On mainnet it would need tighter limits.
+  With real money it opens none before that.
 - **The demo has no button for the 90-day return.** The Refund Desk shows one after 90 days, and nobody
   has been able to press it yet. `reclaim` is covered by the contract's tests.
 - **Notifications are optional, and don't work everywhere.** The buyer can ask their device for one
@@ -321,9 +331,9 @@ The wallet there is a stand-in that speaks the Varial extension's messages. The 
 
 The first customers would be payment companies that already take stablecoins for shops. They answer the "where is my refund" emails today, and one integration covers all their shops. Sellers without an app come second, through the Refund Desk.
 
-On testnet, Backstub's relay pays the fees, about 0.12 XLM per stub. On mainnet the payment company or seller would pay them, with a small fee per stub on top. The buyer would never pay. No company has agreed to this yet.
+On testnet, Backstub's relay pays the fees, about 0.12 XLM per stub. With real money, the seller pays to open and refund, and our relay pays for collecting. Later the payment company or seller would pay all of it, with a small fee per stub on top. The buyer would never pay. No company has agreed to this yet.
 
-Before shops use it with real money: an audit of the contract, small refunds to real accounts at Kraken and Coinbase, as we did with Binance, to see how each credits them, limits on what the relay can be made to spend, then a pilot with one payment company.
+Before shops use it with real money: an audit of the contract, small refunds to real accounts at Kraken and Coinbase, as we did with Binance, to see how each credits them, then a pilot with one payment company.
 
 ## Layout
 
