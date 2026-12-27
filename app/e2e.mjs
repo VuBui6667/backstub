@@ -21,7 +21,7 @@ if (server) await new Promise(r => server.listen(0, r));
 // A new server asks Stellar's test network for money first, which can take minutes on a slow day.
 for (let i = 0; server && i < 4; i++)
   if (
-    await (await import('./shop.mjs')).prepared().then(
+    await (await import('./server.mjs')).shop.prepared().then(
       () => 1,
       () => 0,
     )

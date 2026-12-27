@@ -1,6 +1,7 @@
 // Where a buyer saves a stub for someone else's order. Another app opens this in a small window,
 // or a seller sends a link to it, before the buyer pays or after. Only the public key leaves it.
 import { createPasskey } from '../sdk/buyer.mjs';
+import { NET } from '../net.mjs';
 import {
   KEYS,
   TX,
@@ -126,7 +127,7 @@ const screens = {
       `<div class="hd"><h1 tabindex="-1">Now pay from your exchange</h1><p class="p">Withdraw USDC on the <b>Stellar</b> network, with these details.</p></div>
 <div class="cp">${line('Amount that arrives', `${usdc(left)} USDC`, usdc(left).replaceAll(',', ''))}${line('Address', `<span class="adr">${whole(S.o.by)}</span>`, S.o.by)}${line('Memo', `<span class="mono">${S.o.memo}</span>`, S.o.memo, 'Don’t leave it out. It marks your order.')}</div>
 <div class="acts"><div class="wait" role="status">${icon('clock')}<span>${S.busy === 'test' ? 'Paying on Stellar. This takes a few seconds.' : 'Waiting for your payment. You can close this page.'}</span></div>
-${btn('Pay with test money', 'test', 's', { busy: S.busy === 'test', off: S.busy, say: 'Paying…' })}<button type="button" class="ln-b" data-a="wallet" ${S.busy ? 'disabled' : ''}>${S.busy === 'wallet' ? 'Approve it in your wallet…' : 'Pay from a Stellar wallet'}</button>${fault(S.err)}</div>`,
+${NET.live ? '' : btn('Pay with test money', 'test', 's', { busy: S.busy === 'test', off: S.busy, say: 'Paying…' })}<button type="button" class="ln-b" data-a="wallet" ${S.busy ? 'disabled' : ''}>${S.busy === 'wallet' ? 'Approve it in your wallet…' : 'Pay from a Stellar wallet'}</button>${NET.live ? '<p class="p sm mid">This is real money. The contract behind the stub isn’t audited yet.</p>' : ''}${fault(S.err)}</div>`,
       receipt(bill(S.got ? ln('Arrived', usdc(S.got)) : ''), S.got ? 'Still to pay' : 'To pay', usdc(left)),
     );
   },

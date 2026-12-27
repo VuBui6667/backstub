@@ -8,7 +8,6 @@ import {
   Asset,
   Contract,
   Keypair,
-  Networks,
   MuxedAccount,
   StrKey,
   TransactionBuilder,
@@ -19,12 +18,13 @@ import {
 import { attack } from './attack.mjs';
 import { approve, collectMessage, createPasskey } from './sdk/buyer.mjs';
 import { onward } from './sdk/exchange.mjs';
-import { contract as CONTRACT } from './contract.json';
+import { NET as WHERE, ns } from './net.mjs';
 
-const NET = Networks.TESTNET;
-const USDC = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
+const CONTRACT = WHERE.contract,
+  NET = WHERE.passphrase;
+const USDC = new Asset('USDC', WHERE.issuer);
 const PAID = 120_0000000n;
-const HZ = 'https://horizon-testnet.stellar.org';
+const HZ = WHERE.horizon;
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const un = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
@@ -33,12 +33,12 @@ const un = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
 // so two tabs never mix. Until a stub is open, the draft holds its new passkey.
 const read = (k, or) => {
   try {
-    return JSON.parse(localStorage.getItem(k)) ?? or;
+    return JSON.parse(localStorage.getItem(ns(k))) ?? or;
   } catch {
     return or;
   }
 };
-const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const write = (k, v) => localStorage.setItem(ns(k), JSON.stringify(v));
 const STUBS = 'backstub-stubs',
   DRAFT = 'backstub-draft',
   LAST = 'backstub-last';
@@ -86,7 +86,7 @@ async function acct(id) {
   if (!r.ok) throw new Error('Stellar didn’t answer. Try again.');
   return r.json();
 }
-const chain = new rpc.Server('https://soroban-testnet.stellar.org');
+const chain = new rpc.Server(WHERE.rpc);
 export async function readStub(id) {
   const tx = new TransactionBuilder(new Account('GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF', '0'), {
     fee: '100',
@@ -117,8 +117,12 @@ const usdc = a => a?.balances.find(b => b.asset_code === 'USDC' && b.asset_issue
 // every payment we signed for it, because any of them may be the one that landed.
 const TK = 'backstub-trips';
 const trips = () => read(TK, []);
-const saveTrip = t => localStorage.setItem(TK, JSON.stringify([...trips().filter(x => x.key !== t.key), t]));
-const dropTrip = t => localStorage.setItem(TK, JSON.stringify(trips().filter(x => x.key !== t.key)));
+const saveTrip = t => write(TK, [...trips().filter(x => x.key !== t.key), t]);
+const dropTrip = t =>
+  write(
+    TK,
+    trips().filter(x => x.key !== t.key),
+  );
 
 const PAIDLOG = p => ['Paid from an exchange', '120.00', p.hash];
 export const live = {
@@ -266,7 +270,7 @@ export const live = {
       throw new Error('That’s an exchange address. It needs a memo, or the money gets lost. Pick “Exchange account”.');
     const c = await config();
     live.now = await readStub(cur);
-    if ((memo || whole) && live.now.refunded > live.now.collected) openEarly(cur, c);
+    if ((memo || whole) && !WHERE.live && live.now.refunded > live.now.collected) openEarly(cur, c);
     return live.look(cur, live.now);
   },
 

@@ -9,7 +9,7 @@ export const safe = {
     "font-src 'self'",
     "img-src 'self' data:",
     "worker-src 'self'",
-    "connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org",
+    "connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org https://horizon.stellar.org https://mainnet.sorobanrpc.com",
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",

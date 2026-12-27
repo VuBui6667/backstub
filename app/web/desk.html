@@ -47,6 +47,15 @@
         background: var(--card);
         font-weight: 600;
       }
+      .real {
+        padding: 5px 11px;
+        border-radius: 13px;
+        background: var(--ink);
+        color: #fff;
+        font-weight: 600;
+        font-size: 13px;
+        white-space: nowrap;
+      }
       .n {
         min-width: 22px;
         height: 22px;
@@ -644,6 +653,9 @@
         }
         .at0 {
           background: var(--act);
+        }
+        .real + .end > a {
+          display: none;
         }
         .at0 .bar {
           color: #fff;

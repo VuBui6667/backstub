@@ -1,6 +1,7 @@
 // The buyer's stub: ask for a refund, see it arrive, choose where it goes. /ask is the same page
 // in a small window, opened by another app.
 import { addKeyMessage, askMessage, createPasskey, watchMessage } from '../sdk/buyer.mjs';
+import { NET } from '../net.mjs';
 import { live, place, readStub, sign, use } from '../client.mjs';
 import {
   DAYS90,
@@ -221,7 +222,7 @@ const screens = {
         .join('')}</div>
 <div class="stack">${field('addr', S.to === 'ex' ? 'Deposit address' : 'Wallet address', S.addr, { ph: S.to === 'ex' ? 'G… or M…' : 'G… or C…', paste: 1, mono: 1, bad: S.err && S.at !== 'memo' })}${S.to === 'ex' && !holdsMemo(S.addr) ? field('memo', 'Memo', S.memo, { ph: '123456', paste: 1, mono: 1, bad: S.err && S.at === 'memo' }) : ''}
 ${S.err ? fault(S.err) : S.to === 'ex' && holdsMemo(S.addr) ? '<p class="p">This address has your memo inside, so you don’t need another one.</p>' : S.to === 'ex' ? '<p class="p">In your exchange’s app, look under Deposit, USDC, Stellar. You need both, or the money can’t reach you.</p>' : ''}
-<div><button type="button" class="ln-b" data-a="sample">${S.to === 'ex' ? 'Use our test exchange' : 'Use our test wallet'}</button></div></div>
+${NET.live ? '' : `<div><button type="button" class="ln-b" data-a="sample">${S.to === 'ex' ? 'Use our test exchange' : 'Use our test wallet'}</button></div>`}</div>
 <div class="acts">${btn('Continue', 'check', '', { busy: S.busy === 'check', say: 'Checking the address…' })}</div>`,
       paper(),
       'step',

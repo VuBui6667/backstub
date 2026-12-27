@@ -3,20 +3,21 @@ import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { safe } from './headers.mjs';
-import { answer, openShop, prepared } from './shop.mjs';
+import { openShop } from './shop.mjs';
+import { LIVE } from './net.mjs';
 
 const at = p => new URL(p, import.meta.url);
 // The shop's test accounts come from a seed, from setup.mjs, or are made up on the first start.
 const mine = at('.seed.local');
 if (!process.env.BACKSTUB_SEED && !fs.existsSync(at('.accounts.json')) && !fs.existsSync(mine))
   fs.writeFileSync(mine, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
-openShop(
-  process.env.BACKSTUB_SEED
-    ? { seed: process.env.BACKSTUB_SEED }
-    : fs.existsSync(at('.accounts.json'))
-      ? { accounts: JSON.parse(fs.readFileSync(at('.accounts.json'))) }
-      : { seed: fs.readFileSync(mine, 'utf8').trim() },
-);
+const from = process.env.BACKSTUB_SEED
+  ? { seed: process.env.BACKSTUB_SEED }
+  : fs.existsSync(at('.accounts.json'))
+    ? { accounts: JSON.parse(fs.readFileSync(at('.accounts.json'))) }
+    : { seed: fs.readFileSync(mine, 'utf8').trim() };
+export const shop = openShop(from),
+  live = openShop({ ...from, net: LIVE });
 
 const images = {
   '/icon.png': ['web/img/icon.png', 'image/png'],
@@ -40,7 +41,9 @@ const files = {
 };
 export const server = http.createServer(async (q, r) => {
   const url = new URL(q.url, 'http://localhost'),
-    file = q.method === 'GET' && Object.hasOwn(files, url.pathname) && files[url.pathname];
+    real = url.pathname.startsWith('/live/');
+  if (real) url.pathname = url.pathname.slice(5);
+  const file = q.method === 'GET' && Object.hasOwn(files, url.pathname) && files[url.pathname];
   if (file)
     return r
       .writeHead(200, { ...safe, 'content-type': file[1], 'cache-control': 'no-cache' })
@@ -51,12 +54,15 @@ export const server = http.createServer(async (q, r) => {
   }
   let body = '';
   for await (const c of q) if (body.length <= 20000) body += c; // read to the end, or the caller gets no answer
-  const a = await answer(new Request(url, { method: q.method, body: body || undefined }), q.socket.remoteAddress);
+  const a = await (real ? live : shop).answer(
+    new Request(url, { method: q.method, body: body || undefined }),
+    q.socket.remoteAddress,
+  );
   r.writeHead(a.status, Object.fromEntries(a.headers)).end(await a.text());
 });
 if (process.argv[1]?.endsWith('server.mjs')) {
   server.listen(process.env.PORT ?? 4180, () => console.log('Backstub on http://localhost:' + server.address().port));
-  prepared().then(
+  shop.prepared().then(
     () => console.log('Accounts ready'),
     () => {},
   );

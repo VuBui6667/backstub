@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { openShop, prepared } from './shop.mjs';
+import { openShop } from './shop.mjs';
 
 process.chdir(new URL('.', import.meta.url).pathname);
 const site = /"name": "([^"]+)"/.exec(fs.readFileSync('pages/wrangler.jsonc', 'utf8'))[1];
@@ -17,8 +17,7 @@ const must = args => {
 if (!fs.existsSync('.seed')) fs.writeFileSync('.seed', crypto.randomBytes(32).toString('hex') + '\n', { mode: 0o600 });
 const seed = fs.readFileSync('.seed', 'utf8').trim();
 console.log('Making the test accounts on Stellar…');
-openShop({ seed });
-await prepared();
+await openShop({ seed }).prepared();
 
 const secrets = new URL('.secrets.env', import.meta.url).pathname;
 fs.writeFileSync(secrets, `BACKSTUB_SEED=${seed}\n`, { mode: 0o600 });

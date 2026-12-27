@@ -1,13 +1,13 @@
 // Refund Desk: for someone who sells for USDC and has no app of their own. It works with their
 // wallet, so Backstub never holds their keys. Orders stay in this browser, and in their account
 // at Backstub once the wallet has confirmed whose it is.
-import { Keypair, Networks } from '@stellar/stellar-sdk';
+import { Asset, Keypair } from '@stellar/stellar-sdk';
 import varial from '@stellar/varial-sdk';
 import qrcode from 'qrcode-generator';
 import { backstub } from '../sdk/index.mjs';
 import { notifyBuyer, stubLink } from '../sdk/checkout.mjs';
-import { USDC, testPayment, testSeller } from '../testing.mjs';
-import { contract } from '../contract.json';
+import { testPayment, testSeller } from '../testing.mjs';
+import { NET, ns } from '../net.mjs';
 import {
   DAYS90,
   TX,
@@ -43,7 +43,8 @@ import {
 } from './ui.mjs';
 
 const $ = id => document.getElementById(id),
-  site = location.origin,
+  site = location.origin + (NET.live ? '/live' : ''),
+  USDC = new Asset('USDC', NET.issuer),
   SIZE = 6;
 const WHY = {
   StubExists: 'This payment already has a stub.',
@@ -91,7 +92,7 @@ function save(...changed) {
   S.orders = [...have.values()];
   // Another tab may have saved something since. Writing only what this one knows would lose it.
   merge(stored(place(), []));
-  localStorage.setItem(place(), text(S.orders));
+  localStorage.setItem(ns(place()), text(S.orders));
   if (changed.length) sync(changed);
 }
 /** Takes in orders from elsewhere. The latest copy of each one stays. */
@@ -104,7 +105,7 @@ function merge(orders) {
   S.orders = [...have.values()].sort((a, b) => b.at - a.at);
 }
 addEventListener('storage', e => {
-  if (!me || e.key !== place()) return;
+  if (!me || e.key !== ns(place())) return;
   merge(stored(place(), []));
   draw();
 });
@@ -114,9 +115,16 @@ const note = (o, t, h) => (o.log = [...(o.log ?? []), [t, Date.now(), h ?? '']].
 function enter(signer, test) {
   me = { address: signer.publicKey(), test };
   const pass = 'backstub-pass-' + me.address;
-  desk = backstub({ contract, shop: signer, site, pass: stored(pass, undefined) });
+  desk = backstub({
+    contract: NET.contract,
+    rpcUrl: NET.rpc,
+    networkPassphrase: NET.passphrase,
+    shop: signer,
+    site,
+    pass: stored(pass, undefined),
+  });
   S.orders = stored(place(), []).map(o => ({ ...o, at: o.at ?? Date.now() }));
-  sessionStorage.setItem('backstub-desk', test ? 'test' : 'wallet');
+  sessionStorage.setItem(ns('backstub-desk'), test ? 'test' : 'wallet');
   S.view = location.hash === '#requests' ? 'requests' : 'orders';
   S.read = 0;
   S.dlg = null;
@@ -130,18 +138,18 @@ async function wallet() {
   if (!(await varial.isConnected()).isConnected) return void (S.dlg = { kind: phone ? 'nophone' : 'nowallet' });
   const { address, error } = await varial.requestAccess();
   if (error || !address) throw new Error('The wallet didn’t share an address. Try again.');
-  if ((await varial.getNetwork()).networkPassphrase !== Networks.TESTNET) return void (S.dlg = { kind: 'network' });
+  if ((await varial.getNetwork()).networkPassphrase !== NET.passphrase) return void (S.dlg = { kind: 'network' });
   const refused = () => Object.assign(new Error('You didn’t approve it'), { refused: 1 });
   enter({
     publicKey: () => address,
     async signTransaction(xdr) {
-      const r = await varial.signTransaction(xdr, { networkPassphrase: Networks.TESTNET, address });
+      const r = await varial.signTransaction(xdr, { networkPassphrase: NET.passphrase, address });
       if (r.error || !r.signedTxXdr) throw refused();
       signed();
       return r.signedTxXdr;
     },
     async signMessage(message) {
-      const r = await varial.signMessage(message, { networkPassphrase: Networks.TESTNET, address });
+      const r = await varial.signMessage(message, { networkPassphrase: NET.passphrase, address });
       if (r.error || !r.signedMessage) throw refused();
       const m = r.signedMessage;
       return typeof m === 'string' ? m : btoa(String.fromCharCode(...new Uint8Array(m.data ?? m)));
@@ -259,7 +267,7 @@ const nav = cls => {
     .join('')}</nav>`;
 };
 const bar = () =>
-  `<header class="bar">${logo()}<b>Refund Desk</b>${me ? nav('tabs2') : ''}<div class="end">${me ? `<button type="button" class="acc" data-a="dlg" data-v="account" aria-label="Your account, ${short(me.address)}">${icon('wal').replace('class="i"', 'class="i ph"')}<span>${short(me.address)}</span>${icon('down')}</button>` : '<a href="./">About Backstub</a>'}</div></header>`;
+  `<header class="bar">${logo()}<b>Refund Desk</b>${NET.live ? '<span class="real">Real money</span>' : ''}${me ? nav('tabs2') : ''}<div class="end">${me ? `<button type="button" class="acc" data-a="dlg" data-v="account" aria-label="Your account, ${short(me.address)}">${icon('wal').replace('class="i"', 'class="i ph"')}<span>${short(me.address)}</span>${icon('down')}</button>` : '<a href="' + (NET.live ? '../' : './') + '">About Backstub</a>'}</div></header>`;
 const money = (n, sub) => `<div><div class="big">${usdc(n)}<small>USDC</small></div><p class="p">${sub}</p></div>`;
 const activity = l =>
   `<div class="log"><h3>Activity</h3><ol>${l.map(([t, at, h]) => `<li><span>${esc(t)}${h ? `. <a href="${TX + esc(h)}" target="_blank" rel="noopener">See it on Stellar</a>` : ''}</span><span class="num">${time(at)}</span></li>`).join('')}</ol></div>`;
@@ -479,7 +487,7 @@ function requestsView() {
   }</div></section><section class="det" aria-label="Request">${cur ? reqDetail(cur) : ''}</section></main>`;
 }
 const START = () =>
-  `<main class="start"><div><h1 tabindex="-1">Refunds that find the buyer</h1><p class="p">When someone pays you from an exchange, the address that paid isn’t theirs. Send refunds to a stub that only they can open.</p><div class="acts">${btn('Connect wallet', 'wallet', '', { busy: S.busy === 'wallet', off: S.busy, say: 'Connecting…' })}${btn('Try it with a test account', 'test', 's', { busy: S.busy === 'test', off: S.busy, say: 'Making an account…' })}${S.dlg ? '' : fault(S.err)}</div><p class="p sm">Runs on Stellar’s test network, so the money isn’t real. Your wallet approves every refund. Backstub never sees its key.</p></div><div class="blue">${receipt(ln('<b>Refund stub</b>', '<b>Order 1042</b>') + ln('Paid from an exchange', '120.00') + '<hr>' + ln('Saved by the buyer') + ln('Refunded by you', '60.00'), 'USDC waiting', '60.00')}</div></main>`;
+  `<main class="start"><div><h1 tabindex="-1">Refunds that find the buyer</h1><p class="p">When someone pays you from an exchange, the address that paid isn’t theirs. Send refunds to a stub that only they can open.</p><div class="acts">${btn('Connect wallet', 'wallet', '', { busy: S.busy === 'wallet', off: S.busy, say: 'Connecting…' })}${NET.live ? btn('Try it with test money', '', 's', { href: '../desk' }) : btn('Try it with a test account', 'test', 's', { busy: S.busy === 'test', off: S.busy, say: 'Making an account…' })}${S.dlg ? '' : fault(S.err)}</div><p class="p sm">${NET.live ? 'This is real USDC, up to 20 per order, because the contract isn’t audited yet. Opening a stub and refunding it costs your wallet about 0.12 XLM.' : 'Runs on Stellar’s test network, so the money isn’t real.'} Your wallet approves every refund. Backstub never sees its key.</p>${NET.live ? '' : '<p class="p sm"><a href="live/desk">Use it with real money</a></p>'}</div><div class="blue">${receipt(ln('<b>Refund stub</b>', '<b>Order 1042</b>') + ln('Paid from an exchange', '120.00') + '<hr>' + ln('Saved by the buyer') + ln('Refunded by you', '60.00'), 'USDC waiting', '60.00')}</div></main>`;
 
 // ---- dialogs ----
 const dh = t => `<div class="dh"><h2 id="dt">${t}</h2>${ibtn('x', 'Close', 'close')}</div>`;
@@ -499,6 +507,10 @@ const free = () => {
   const t = taken();
   return S.pays.filter(p => !t.has(p.hash) && !S.orders.some(o => o.memo && o.memo === p.memo));
 };
+const TRY = kind =>
+  NET.live
+    ? btn('Try it with test money', '', kind, { href: '../desk' })
+    : btn('Try it with a test account', 'test', kind, { busy: S.busy === 'test', say: 'Making an account…' });
 const DLG = {
   new: () =>
     dh('Add an order') +
@@ -591,17 +603,17 @@ const DLG = {
   account: () =>
     dh('Your account') +
     `<ul class="me"><li><span class="gr"><b class="mono">${short(me.address)}</b><span class="p sm num">${me.test ? 'Test account. ' : ''}${S.balance === null ? '' : usdc(S.balance) + ' USDC in this wallet'}</span></span>${ibtn(S.copied === 'me' ? 'ck' : 'copy', 'Copy the address', 'copyme')}</li>
-${canRing() ? `<li><span class="mute">${icon('bell')}</span><span class="gr"><b>Notify me about requests</b><span class="p sm">Even with this page closed</span></span><button type="button" class="sw" role="switch" data-a="bell" aria-checked="${!!localStorage.getItem('backstub-ring-' + me.address)}" aria-label="Notify me about requests"></button></li>` : ''}
+${canRing() ? `<li><span class="mute">${icon('bell')}</span><span class="gr"><b>Notify me about requests</b><span class="p sm">Even with this page closed</span></span><button type="button" class="sw" role="switch" data-a="bell" aria-checked="${!!localStorage.getItem(ns('backstub-ring-' + me.address))}" aria-label="Notify me about requests"></button></li>` : ''}
 <li><span class="mute">${icon(desk.hasPass() ? 'ck' : 'lock')}</span><span class="gr"><b>${desk.hasPass() ? 'Orders saved to your account' : 'Orders are only in this browser'}</b><span class="p sm">${desk.hasPass() ? (me.test ? 'This test account lives in this browser' : 'Connect on any computer to see them') : 'Confirm once to see them on any computer'}</span></span>${desk.hasPass() ? '' : btn('Confirm', 'pass', 's t', { busy: S.busy === 'pass', say: 'In your wallet…' })}</li></ul><div class="acts">${fault(S.err)}${btn('Disconnect', 'out', 's m')}</div>`,
   nowallet: () =>
     dh('No Stellar wallet found') +
-    `<p class="p">Add Varial to this browser, then come back and connect. You can also look around first with a test account.</p><div class="acts">${btn('Get Varial', '', '', { i: 'out', href: 'https://varialwallet.com' })}${btn('Try it with a test account', 'test', 's', { busy: S.busy === 'test', say: 'Making an account…' })}${fault(S.err)}</div>`,
+    `<p class="p">Add Varial to this browser, then come back and connect. You can also look around first with a test account.</p><div class="acts">${btn('Get Varial', '', '', { i: 'out', href: 'https://varialwallet.com' })}${TRY('s')}${fault(S.err)}</div>`,
   nophone: () =>
     dh('Connect on a computer') +
-    `<p class="p">Refund Desk doesn’t connect to phone wallets yet. Open this page on a computer that has Varial, or look around here with a test account.</p><div class="acts">${btn('Try it with a test account', 'test', '', { busy: S.busy === 'test', say: 'Making an account…' })}${btn(S.copied === 'page' ? 'Copied' : 'Copy the link', 'copypage', 's', { i: 'copy' })}${fault(S.err)}</div>`,
+    `<p class="p">Refund Desk doesn’t connect to phone wallets yet. Open this page on a computer that has Varial, or look around here with a test account.</p><div class="acts">${TRY('')}${btn(S.copied === 'page' ? 'Copied' : 'Copy the link', 'copypage', 's', { i: 'copy' })}${fault(S.err)}</div>`,
   network: () =>
     dh('Your wallet is on another network') +
-    `<p class="p">Refund Desk runs on Stellar’s test network, where the money isn’t real. Switch the network in Varial, then try again.</p><div class="acts">${btn('Try again', 'wallet', '', { busy: S.busy === 'wallet', say: 'Connecting…' })}${btn('Use a test account', 'test', 's', { busy: S.busy === 'test', say: 'Making an account…' })}${fault(S.err)}</div>`,
+    `<p class="p">${NET.live ? 'This page works with real money. Switch the network in Varial to Mainnet, then try again.' : 'Refund Desk runs on Stellar’s test network, where the money isn’t real. Switch the network in Varial, then try again.'}</p><div class="acts">${btn('Try again', 'wallet', '', { busy: S.busy === 'wallet', say: 'Connecting…' })}${TRY('s')}${fault(S.err)}</div>`,
 };
 let was = '';
 function draw() {
@@ -679,7 +691,7 @@ const acts = {
   look: () => look(),
   untoast: () => (S.toast = ''),
   out() {
-    sessionStorage.removeItem('backstub-desk');
+    sessionStorage.removeItem(ns('backstub-desk'));
     me = S.dlg = null;
     S.open = false;
   },
@@ -743,6 +755,7 @@ const acts = {
       name = S.dlg.name.trim();
     if (!asks) throw new Error(noAmount(S.dlg.amount));
     if (!name) throw new Error('Give the order a name.');
+    if (S.closed) throw new Error('Your wallet can’t receive USDC yet. Add USDC in it first, then try again.');
     const o = {
       token: random(),
       name,
@@ -764,7 +777,7 @@ const acts = {
     const hash = (S.dlg.hash ?? '').trim().toLowerCase();
     if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error('A transaction hash has 64 characters, 0 to 9 and a to f.');
     if (taken().has(hash)) throw new Error('This payment is already on your list.');
-    const amount = await desk.received({ payment: hash, asset: USDC });
+    const amount = await desk.received({ payment: hash, asset: USDC, horizonUrl: NET.horizon });
     if (!amount) throw new Error('That transaction didn’t pay USDC to your account.');
     await addPaid(S.pays.find(p => p.hash === hash) ?? { hash, amount });
   },
@@ -918,7 +931,7 @@ const acts = {
   },
   pass: confirmPass,
   async bell() {
-    const k = 'backstub-ring-' + me.address,
+    const k = ns('backstub-ring-' + me.address),
       on = localStorage.getItem(k);
     if (!desk.hasPass()) await confirmPass();
     await ring({ by: me.address, ...(await desk.pass()) }, on ? true : undefined);
@@ -1009,9 +1022,11 @@ $('d').addEventListener('pointerdown', e => {
 
 // ---- news ----
 async function funds() {
-  const r = await fetch('https://horizon-testnet.stellar.org/accounts/' + me.address);
+  const r = await fetch(`${NET.horizon}/accounts/${me.address}`);
+  S.closed = r.status === 404;
   if (!r.ok) return;
   const b = (await r.json()).balances.find(b => b.asset_code === USDC.code && b.asset_issuer === USDC.issuer);
+  S.closed = !b;
   S.balance = BigInt((b?.balance ?? '0').replace('.', ''));
 }
 async function loadAsks() {
@@ -1081,7 +1096,7 @@ async function look(now) {
 }
 setInterval(() => !document.hidden && !['pay', 'open', 'extra', 'reclaim'].includes(S.busy) && look(), 6000);
 document.addEventListener('visibilitychange', () => !document.hidden && look());
-const last = sessionStorage.getItem('backstub-desk');
+const last = sessionStorage.getItem(ns('backstub-desk'));
 draw();
-if (last === 'test' && localStorage.getItem('backstub-desk-test')) run('test');
+if (!NET.live && last === 'test' && localStorage.getItem('backstub-desk-test')) run('test');
 if (last === 'wallet') run('wallet');

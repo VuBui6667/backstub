@@ -1,9 +1,10 @@
 // Throwaway testnet accounts, for the Refund Desk's test mode and the example app.
 import { Asset, Horizon, Keypair, Memo, Networks, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
 import { friendbot } from './friendbot.mjs';
+import { TEST } from './net.mjs';
 
-export const USDC = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
-export const horizon = new Horizon.Server('https://horizon-testnet.stellar.org');
+export const USDC = new Asset('USDC', TEST.issuer);
+export const horizon = new Horizon.Server(TEST.horizon);
 /** Horizon is several servers, and one can be a moment behind the others. */
 async function load(address, tries = 5) {
   try {

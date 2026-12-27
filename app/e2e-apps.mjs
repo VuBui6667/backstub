@@ -3,6 +3,7 @@
 //   node e2e-apps.mjs desk     the Refund Desk with a test account
 //   node e2e-apps.mjs link     a payment link: too little arrives, or it comes without its memo
 //   node e2e-apps.mjs wallet   the Refund Desk with a wallet extension (a stand-in that speaks the same messages)
+//   node e2e-apps.mjs live     the pages for real money, on the test network: build with LIVE_REHEARSAL=1
 // BACKSTUB_URL tests a server that is already running, and EXAMPLE_URL an example app that is.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -16,13 +17,15 @@ if (server) await new Promise(r => server.listen(0, r));
 // A new server asks Stellar's test network for money first, which can take minutes on a slow day.
 for (let i = 0; server && i < 4; i++)
   if (
-    await (await import('./shop.mjs')).prepared().then(
+    await (await import('./server.mjs')).shop.prepared().then(
       () => 1,
       () => 0,
     )
   )
     break;
-const url = process.env.BACKSTUB_URL ?? `http://localhost:${server.address().port}/`;
+const base = process.env.BACKSTUB_URL ?? `http://localhost:${server.address().port}/`,
+  live = mode === 'live',
+  url = base + (live ? 'live/' : '');
 const b = await chromium.launch(),
   bad = [],
   t0 = Date.now(),
@@ -72,7 +75,10 @@ async function collect(p, amount) {
   await shot(p, 'waiting');
   await p.locator('[data-a=go][data-v=where]').click();
   // An exchange address needs its memo.
-  await p.locator('[data-a=sample]').click();
+  if (live) {
+    if (await p.locator('[data-a=sample]').count()) throw new Error('offers a test exchange for real money');
+    await p.fill('#addr', (await (await fetch(base + 'api/config', { method: 'POST' })).json()).exchange);
+  } else await p.locator('[data-a=sample]').click();
   await p.waitForFunction(() => document.getElementById('addr').value.length === 56);
   await p.fill('#memo', '');
   await p.locator('[data-a=check]').click();
@@ -165,7 +171,7 @@ try {
     p.on('console', m => /Content Security Policy/.test(m.text()) && bad.push(m.text()));
     let approved = 0,
       signed = 0;
-    if (mode === 'wallet') {
+    if (mode === 'wallet' || live) {
       const { testSeller } = await import('./testing.mjs'),
         { Networks, TransactionBuilder } = await import('@stellar/stellar-sdk');
       const key = await testSeller();
@@ -219,10 +225,29 @@ try {
       await p.locator('.dlg [data-a=close]').last().click();
       return p.evaluate(() => navigator.clipboard.readText());
     };
-    await tap(mode === 'wallet' ? 'wallet' : 'test');
+    await tap(mode === 'wallet' || live ? 'wallet' : 'test');
     await h1(p, 'Add your first order');
     await shot(p, 'first');
-    const { testPayment } = await import('./testing.mjs');
+    const { testPayment, horizon } = await import('./testing.mjs');
+    let relay;
+    if (live) {
+      // Someone has to put XLM on the relay first. Until then the pages say so.
+      const about = async name => (await fetch(url + 'api/' + name, { method: 'POST', body: '{}' })).json();
+      relay = (await about('config')).relay;
+      const { friendbot } = await import('./friendbot.mjs');
+      if (!(await horizon.loadAccount(relay).catch(() => null))) {
+        if (!/switched on/.test((await about('ready')).error)) throw new Error('works without a relay');
+        await friendbot(relay);
+      }
+      if (!/Not found/.test((await about('pay')).error)) throw new Error('the demo works with real money');
+      await tap('dlg', 'new');
+      await p.fill('#amount', '20.01');
+      await p.fill('#name', 'Order 8');
+      await tap('create');
+      await p.locator('.err', { hasText: 'up to 20 USDC' }).waitFor({ timeout: 20000 });
+      await shot(p, 'cap');
+      await tap('close');
+    }
     const other = await person(),
       buyer = await other.newPage();
     await device(buyer);
@@ -343,7 +368,10 @@ try {
         say('both see what’s missing');
         await buyer.locator('[data-a=details]').click();
       }
-      await buyer.locator('[data-a=test]').click();
+      if (live) {
+        if (await buyer.locator('[data-a=test]').count()) throw new Error('offers test money for real money');
+        await testPayment(seller, '20', memo);
+      } else await buyer.locator('[data-a=test]').click();
       await h1(buyer, 'Paid. The seller opens');
       // The desk may still show the short amount here. The stub has to cover all of it anyway.
       if (mode === 'link') await tap('open');
@@ -357,7 +385,24 @@ try {
       await det(/20\.00\s*USDC\s*paid, and ready if you need to refund/);
       await h1(buyer, 'No refund yet');
       say('paid through the link, and the stub is open');
-      if (mode === 'wallet') {
+      if (live) {
+        await tap('refund');
+        await p.fill('#amount', '12.5');
+        await tap('pay');
+        await p.locator('.toast', { hasText: 'on the buyer’s stub' }).waitFor({ timeout: 150000 });
+        await collect(buyer, '12.50');
+        await det('the buyer has collected it');
+        await shot(p, 'refunded');
+        // The one-time account closes, and the XLM it held comes back.
+        for (let n = 0; (await horizon.loadAccount(relay)).num_sponsoring; n++) {
+          if (n === 30) throw new Error('the relay still holds XLM for a one-time account');
+          await new Promise(r => setTimeout(r, 1000));
+        }
+        // Nothing of this shows up between the things for test money.
+        await buyer.goto(base + 'stub');
+        await buyer.locator('h1').waitFor();
+        if (/Order 8/.test(await buyer.locator('body').innerText())) throw new Error('mixes the networks');
+      } else if (mode === 'wallet') {
         // The buyer pays again by mistake.
         await testPayment(seller, '20', memo);
         await det('Refund the extra 20.00');

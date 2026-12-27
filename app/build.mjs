@@ -18,6 +18,7 @@ const bundle = async (from, to) => {
     format: 'esm',
     outfile: to,
     loader: { '.html': 'text' },
+    define: { 'process.env.LIVE_REHEARSAL': JSON.stringify(process.env.LIVE_REHEARSAL ?? '') },
   });
   return crypto.createHash('sha256').update(fs.readFileSync(to)).digest('hex').slice(0, 16);
 };

@@ -1,7 +1,11 @@
 // Paying from the page itself. Loaded only when someone does, because it needs the Stellar library.
-import { Account, Memo, Networks, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
+import { Account, Asset, Horizon, Memo, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
 import varial from '@stellar/varial-sdk';
-import { USDC, horizon, testPayment } from '../testing.mjs';
+import { NET } from '../net.mjs';
+import { testPayment } from '../testing.mjs';
+
+const USDC = new Asset('USDC', NET.issuer),
+  horizon = new Horizon.Server(NET.horizon);
 
 const amount = n => `${n / 10000000n}.${String(n % 10000000n).padStart(7, '0')}`;
 /** Free money from Stellar's test network. */
@@ -14,22 +18,22 @@ export async function payWallet({ to, units, memo }) {
     no('No Stellar wallet found in this browser. Pay from your exchange, or add Varial and reload.');
   const { address } = await varial.requestAccess();
   if (!address) no('The wallet didn’t share an address. Try again.');
-  if ((await varial.getNetwork()).networkPassphrase !== Networks.TESTNET)
-    no('Your wallet is on another network. Switch it to Testnet, then try again.');
+  if ((await varial.getNetwork()).networkPassphrase !== NET.passphrase)
+    no(`Your wallet is on another network. Switch it to ${NET.live ? 'Mainnet' : 'Testnet'}, then try again.`);
   const { sequence } = await horizon
     .loadAccount(address)
-    .catch(() => no('That account isn’t on the test network yet.'));
+    .catch(() => no('Stellar doesn’t know that account yet. It needs some XLM first.'));
   const tx = new TransactionBuilder(new Account(address, sequence), {
     fee: '100000',
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase: NET.passphrase,
   })
     .setTimeout(240)
     .addMemo(Memo.text(memo))
     .addOperation(Operation.payment({ destination: to, asset: USDC, amount: amount(units) }))
     .build();
-  const r = await varial.signTransaction(tx.toXDR(), { networkPassphrase: Networks.TESTNET, address });
+  const r = await varial.signTransaction(tx.toXDR(), { networkPassphrase: NET.passphrase, address });
   if (r.error || !r.signedTxXdr) no('You didn’t approve it. Nothing was sent.');
   await horizon
-    .submitTransaction(TransactionBuilder.fromXDR(r.signedTxXdr, Networks.TESTNET))
+    .submitTransaction(TransactionBuilder.fromXDR(r.signedTxXdr, NET.passphrase))
     .catch(() => no('Stellar didn’t take the payment. Check that the wallet has enough USDC, then try again.'));
 }

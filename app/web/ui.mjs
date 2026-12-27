@@ -1,4 +1,5 @@
 // What Backstub's pages have in common: small pieces of HTML, and how to talk to the site.
+import { NET, ns } from '../net.mjs';
 import logoSvg from './logo.svg.html';
 
 const PATHS = {
@@ -27,7 +28,7 @@ const PATHS = {
 export const icon = (k, x = '') =>
   `<svg class="i" aria-hidden="true" viewBox="0 0 24 24" ${x}><path d="${PATHS[k]}"/></svg>`;
 export const esc = x => String(x).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-export const logo = (href = './') =>
+export const logo = (href = NET.live ? '../' : './') =>
   href
     ? `<a class="logo" href="${href}" aria-label="Backstub">${logoSvg}</a>`
     : `<span class="logo" role="img" aria-label="Backstub">${logoSvg}</span>`;
@@ -102,17 +103,17 @@ export const full = d => day(d, { month: 'long' });
 export const time = d =>
   `${date(d)}, ${new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 export const DAYS90 = 90 * 864e5;
-export const TX = 'https://stellar.expert/explorer/testnet/tx/';
+export const TX = NET.explorer;
 
 // ---- this browser, and the site ----
 export const stored = (k, or) => {
   try {
-    return JSON.parse(localStorage.getItem(k)) ?? or;
+    return JSON.parse(localStorage.getItem(ns(k))) ?? or;
   } catch {
     return or;
   }
 };
-export const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+export const store = (k, v) => localStorage.setItem(ns(k), JSON.stringify(v));
 /** The passkeys made on this device: { id, key, name, token, stub, at }. */
 export const KEYS = 'backstub-keys';
 export async function post(name, body = {}) {
@@ -156,7 +157,7 @@ export async function ring(about, off, prove) {
 /** USDC payments to an account, newest first, with the memo each came with. */
 export async function payments(to, { cursor = '', limit = 100 } = {}) {
   const r = await fetch(
-    `https://horizon-testnet.stellar.org/accounts/${to}/payments?order=desc&limit=${limit}&join=transactions&cursor=${cursor}`,
+    `${NET.horizon}/accounts/${to}/payments?order=desc&limit=${limit}&join=transactions&cursor=${cursor}`,
   ).catch(() => {
     throw Object.assign(new Error('Can’t reach Stellar. Check your connection.'), { offline: true });
   });
@@ -165,7 +166,7 @@ export async function payments(to, { cursor = '', limit = 100 } = {}) {
   const { records } = (await r.json())._embedded;
   const list = records
     .filter(p => p.transaction_successful && p.to === to && p.from !== to)
-    .filter(p => p.asset_code === 'USDC' && p.asset_issuer === USDC_ISSUER)
+    .filter(p => p.asset_code === 'USDC' && p.asset_issuer === NET.issuer)
     .map(p => ({
       hash: p.transaction_hash,
       from: p.from,
@@ -188,7 +189,6 @@ export async function paymentsSince(to, since = Date.now()) {
   }
   return all;
 }
-const USDC_ISSUER = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
 
 /** Sends clicks to `acts`, by the button's data-a. Keeps what was typed and where the focus was. */
 export function listen(run) {

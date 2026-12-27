@@ -404,7 +404,7 @@ test('a seller’s orders follow their account, and nobody else can read or chan
 });
 
 test('a buyer with a week left hears about it once', { skip: !!process.env.BACKSTUB_URL }, async () => {
-  const { remind } = await import('./shop.mjs');
+  const { remind } = (await import('./server.mjs')).shop;
   const mine = (await post('open', { key: key(), ...(await pay()) })).id,
     real = globalThis.fetch;
   let rung = 0;
@@ -615,7 +615,7 @@ test('a stranger’s link can’t notify a seller, their own can', local, async 
 });
 
 test('the money still reaches the exchange when the first try fails and the buyer is gone', local, async () => {
-  const { remind } = await import('./shop.mjs'),
+  const { remind } = (await import('./server.mjs')).shop,
     { collectMessage } = await import('./sdk/buyer.mjs'),
     { onward } = await import('./sdk/exchange.mjs');
   const mine = await passkey(),

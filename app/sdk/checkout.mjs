@@ -1,11 +1,12 @@
 // For an app's own checkout page. Backstub's page does the passkey part, because a
 // passkey belongs to one website, and this is the site where the buyer collects.
 const SITE = 'https://backstub.pages.dev';
+const at = (site, path) => String(site).replace(/\/$/, '') + path;
 
 /** Opens one of Backstub's pages in a small window, tells it what it's for, and waits for its answer. */
 function ask(path, what, site, gone) {
   const home = new URL(site).origin,
-    w = window.open(new URL(path, home), 'backstub', 'popup,width=440,height=728');
+    w = window.open(at(site, path), 'backstub', 'popup,width=440,height=728');
   if (!w) return Promise.reject(new Error('The browser blocked the window. Allow pop-ups and try again.'));
   return new Promise((ok, no) => {
     const end = (f, x) => {
@@ -41,10 +42,10 @@ export const requestRefund = ({ stub, name = '', site = SITE }) =>
   );
 
 /** Where the buyer sees and collects their refund. Put it in the order confirmation. */
-export const stubLink = (stub, site = SITE) => new URL('/stub?stub=' + stub, site).href;
+export const stubLink = (stub, site = SITE) => at(site, '/stub?stub=' + stub);
 
 /** Tells Backstub to look at a stub you refunded, so it can notify the buyer. It reads the amount from Stellar. */
 export async function notifyBuyer(stub, site = SITE) {
-  const r = await fetch(new URL('/api/refunded', site), { method: 'POST', body: JSON.stringify({ id: stub }) });
+  const r = await fetch(at(site, '/api/refunded'), { method: 'POST', body: JSON.stringify({ id: stub }) });
   if (!r.ok) throw new Error('Backstub didn’t answer.');
 }

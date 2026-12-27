@@ -4,6 +4,8 @@ import fs from 'fs';
 import crypto from 'crypto';
 import * as S from '@stellar/stellar-sdk';
 import { friendbot } from './friendbot.mjs';
+import place from './contract.json' with { type: 'json' };
+
 const out = new URL('.accounts.json', import.meta.url);
 const old = fs.existsSync(out) && JSON.parse(fs.readFileSync(out));
 const wasm = fs.readFileSync(new URL('../contract/target/wasm32v1-none/release/backstub.wasm', import.meta.url));
@@ -78,5 +80,5 @@ const made = await send(
   true,
 );
 const contract = S.scValToNative(made.returnValue);
-fs.writeFileSync(new URL('contract.json', import.meta.url), JSON.stringify({ contract }, null, 2) + '\n');
+fs.writeFileSync(new URL('contract.json', import.meta.url), JSON.stringify({ ...place, contract }, null, 2) + '\n');
 console.log('contract', contract);

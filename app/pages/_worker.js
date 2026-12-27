@@ -43,8 +43,11 @@ const answer = (body, type, cache) =>
   new Response(body, { headers: { ...safe, 'content-type': type + '; charset=utf-8', 'cache-control': cache } });
 export default {
   fetch(q, env) {
-    const { pathname: path, search } = new URL(q.url);
-    if (path.startsWith('/api/')) return env.SHOP.fetch(q);
+    const { pathname, search } = new URL(q.url);
+    if (/^(\/live)?\/api\//.test(pathname)) return env.SHOP.fetch(q);
+    // The same pages work with real money under /live/, all but the demo.
+    if (/^\/live\/?$/.test(pathname)) return new Response(null, { status: 302, headers: { location: '/live/desk' } });
+    const path = pathname.replace(/^\/live\//, '/');
     if (Object.hasOwn(pages, path)) return answer(pages[path], 'text/html', 'no-cache');
     if (Object.hasOwn(scripts, path)) {
       // A script's address changes with its content, so browsers can keep it. While a new

@@ -29,7 +29,7 @@ export function requestBook({ shop, site = 'https://backstub.pages.dev', pass })
     return made;
   }
   async function post(name, body) {
-    const r = await fetch(new URL('/api/' + name, site), {
+    const r = await fetch(String(site).replace(/\/$/, '') + '/api/' + name, {
       method: 'POST',
       body: JSON.stringify({ ...body, by, ...(await getPass()) }),
     });
