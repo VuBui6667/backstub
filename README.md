@@ -218,9 +218,13 @@ can't open two.
 `refunded_before` is what the shop has refunded on this stub so far. If an answer gets lost, send
 the same call again: the contract refuses a refund that already went through.
 
-## Run it yourself
+## How to run
 
-You need Node 22.
+**Without installing anything:** open [the live demo](https://backstub.pages.dev). It runs on Stellar's
+test network with the contract above. [The test Refund Desk](https://backstub.pages.dev/desk?test) has a
+test account one click away.
+
+**On your own computer** you need Node 22:
 
 ```sh
 cd app
@@ -247,6 +251,21 @@ hash. With rustup, [`rust-toolchain.toml`](contract/rust-toolchain.toml) picks t
 
 `npm run setup` writes the test accounts' secret keys to `app/.accounts.json`, which git
 ignores.
+
+
+### Environment variables
+
+`npm start` needs none. All of these are optional:
+
+| Variable | Used by | What it does |
+|---|---|---|
+| `PORT` | `npm start` | The local server's port. Default `4180`. |
+| `BACKSTUB_SEED` | The server and the Cloudflare Worker | The seed the shop's test accounts come from. Without it, the first start makes one and keeps it in `app/.seed.local`, which git ignores. It's a secret: `npm run launch` stores it on Cloudflare. Never commit it. |
+| `BACKSTUB_URL` | `npm test`, `npm run test:browser` | Tests a server that is already running, such as `https://backstub.pages.dev/`, instead of starting one. |
+| `LIVE_REHEARSAL` | `npm run build`, the browser tests | Set to `1` to run the real-money pages with test money. The tests do this. |
+| `SHOTS` | The browser tests | A folder to save screenshots in. |
+| `EXAMPLE_URL` | The browser tests | Tests [Side B](app/example) at this address instead of a local copy. |
+| `CONTRACT`, `WASM` | [`proof/`](proof), [`mainnet/`](mainnet) | A contract ID to use, or the `.wasm` file to deploy. |
 
 <details>
 <summary><b>Put it online</b></summary>
